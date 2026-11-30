@@ -8,8 +8,11 @@ import {
 } from "./financeController.js";
 import {
   listExpenses,
+  getExpense,
   createExpense,
+  updateExpense,
   deleteExpense,
+  scanReceipt,
 } from "./expenseController.js";
 import { getStats } from "./statsController.js";
 import { getFundHistory } from "./historyController.js";
@@ -35,7 +38,10 @@ router.post("/contributions/:id/payments/:userId/confirm", confirmPayment);
 
 router.get("/expenses", listExpenses);
 router.post("/expenses", createExpense);
+router.get("/expenses/:id", getExpense);
+router.patch("/expenses/:id", updateExpense);
 router.delete("/expenses/:id", deleteExpense);
+router.post("/receipts/scan", scanReceipt);
 
 router.get("/stats", getStats);
 

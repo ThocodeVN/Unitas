@@ -16,7 +16,8 @@ app.use(
     credentials: true,
   }),
 );
-app.use(express.json({ limit: "1mb" }));
+// 2mb: ảnh hóa đơn đã thu nhỏ được gửi kèm khoản chi
+app.use(express.json({ limit: "2mb" }));
 app.use(cookieParser());
 
 app.get("/api/health", (req, res) => {

@@ -10,6 +10,7 @@ import RoomMembers from "./pages/RoomMembers";
 import RoomSettings from "./pages/RoomSettings";
 import CommonFund from "./pages/CommonFund";
 import ViecPhong from "./pages/ViecPhong";
+import ChiTieu from "./pages/ChiTieu";
 import FeaturePlaceholder from "./pages/FeaturePlaceholder";
 
 export default function App() {
@@ -30,7 +31,7 @@ export default function App() {
         <Route path="quy-chung" element={<CommonFund />} />
         <Route path="khoan-chung" element={<FeaturePlaceholder />} />
         <Route path="khoan-dong" element={<FeaturePlaceholder />} />
-        <Route path="chi-tieu" element={<FeaturePlaceholder />} />
+        <Route path="chi-tieu" element={<ChiTieu />} />
         <Route path="thong-ke" element={<FeaturePlaceholder />} />
         <Route path="viec-phong" element={<ViecPhong />} />
         <Route path="thanh-vien" element={<RoomMembers />} />
