@@ -11,6 +11,8 @@ import RoomSettings from "./pages/RoomSettings";
 import CommonFund from "./pages/CommonFund";
 import ViecPhong from "./pages/ViecPhong";
 import ChiTieu from "./pages/ChiTieu";
+import Payment from "./pages/Payment";
+import Statistics from "./pages/Statistics";
 import FeaturePlaceholder from "./pages/FeaturePlaceholder";
 
 export default function App() {
@@ -29,10 +31,12 @@ export default function App() {
       <Route path="/" element={<Home />}>
         <Route index element={<Dashboard />} />
         <Route path="quy-chung" element={<CommonFund />} />
-        <Route path="khoan-chung" element={<FeaturePlaceholder />} />
-        <Route path="khoan-dong" element={<FeaturePlaceholder />} />
-        <Route path="chi-tieu" element={<ChiTieu />} />
-        <Route path="thong-ke" element={<FeaturePlaceholder />} />
+        <Route path="thanh-toan" element={<Payment />} />
+        <Route path="khoan-chung" element={<Navigate to="/thanh-toan" replace />} />
+        <Route path="khoan-dong" element={<Navigate to="/thanh-toan" replace />} />
+        <Route path="giao-dich" element={<ChiTieu />} />
+        <Route path="chi-tieu" element={<Navigate to="/giao-dich" replace />} />
+        <Route path="thong-ke" element={<Statistics />} />
         <Route path="viec-phong" element={<ViecPhong />} />
         <Route path="thanh-vien" element={<RoomMembers />} />
         <Route path="cai-dat" element={<RoomSettings />} />

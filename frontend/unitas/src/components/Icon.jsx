@@ -16,6 +16,18 @@ const paths = {
       <path d="M3 9h18M16 14h2" />
     </>
   ),
+  receipt: (
+    <>
+      <path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3Z" />
+      <path d="M9 8h6M9 12h6M9 16h3" />
+    </>
+  ),
+  qr: (
+    <>
+      <path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4z" />
+      <path d="M14 14h2v2h-2zM18 14h2M14 18v2M18 18h2v2" />
+    </>
+  ),
   bank: (
     <>
       <path d="m3 9 9-6 9 6" />

@@ -28,8 +28,8 @@ const COMING = [
     text: "Theo dõi thu chi và khai báo khoản chi của cả phòng.",
   },
   {
-    title: "Khoản đóng",
-    text: "Các khoản đóng định kỳ, hạn thanh toán và ai đã đóng.",
+    title: "Thanh toán",
+    text: "Theo dõi các khoản cần thanh toán, hạn đóng và trạng thái của thành viên.",
   },
   { title: "Lịch trực phòng", text: "Phân công trực nhật, đổ rác, dọn dẹp." },
 ];
