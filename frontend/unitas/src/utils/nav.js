@@ -5,9 +5,8 @@ export const NAV = [
     icon: "wallet",
     children: [
       { label: "Quỹ chung", to: "/quy-chung" },
-      { label: "Khoản chung", to: "/khoan-chung" },
-      { label: "Khoản đóng", to: "/khoan-dong" },
-      { label: "Chi tiêu", to: "/chi-tieu" },
+      { label: "Thanh toán", to: "/thanh-toan" },
+      { label: "Giao dịch", to: "/giao-dich" },
       { label: "Thống kê", to: "/thong-ke" },
     ],
   },

@@ -195,7 +195,7 @@ export default function Dashboard() {
         <article className="db-card">
           <h2 className="db-section-title">
             {isTreasurer ? "Sắp đến hạn đóng tiền" : "Khoản bạn sắp đến hạn"}
-            <Link className="db-link" to="/khoan-dong">
+            <Link className="db-link" to="/thanh-toan">
               Xem tất cả
             </Link>
           </h2>

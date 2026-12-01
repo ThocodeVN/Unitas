@@ -79,6 +79,8 @@ const store = {
 };
 const DRAFT_KEY = "unitas_expense_draft";
 const MEMORY_KEY = "unitas_category_memory";
+const CATEGORY_BUDGET_KEY = "unitas_category_budgets";
+const CATEGORY_SUGGESTIONS = [...CATEGORIES, "Đi lại", "Y tế", "Giải trí", "Tiền phòng"];
 
 // Ghi nhớ danh mục người dùng tự sửa: lần sau gặp đúng món đó sẽ chọn sẵn
 const memoryKey = (name) =>
@@ -94,14 +96,14 @@ function rememberCategory(name, category) {
   memory[key] = category;
   store.set(MEMORY_KEY, memory);
 }
-function smartClassify(name) {
+function smartClassify(name, categories = CATEGORIES) {
   const key = memoryKey(name);
   const memory = store.get(MEMORY_KEY, {});
   const remembered = key && memory[key];
-  return CATEGORIES.includes(remembered) ? remembered : classify(name);
+  return categories.includes(remembered) ? remembered : classify(name);
 }
-const withMemory = (items) =>
-  items.map((it) => ({ ...it, category: smartClassify(it.name) }));
+const withMemory = (items, categories = CATEGORIES) =>
+  items.map((it) => ({ ...it, category: smartClassify(it.name, categories) }));
 
 // Ảnh điện thoại 3–5 MB -> JPEG cạnh dài tối đa 1600px (~200–400 KB)
 async function compressImage(file, maxSide = 1600, quality = 0.8) {
@@ -224,6 +226,15 @@ export default function ChiTieu() {
   const [catFilter, setCatFilter] = useState("");
   const [sourceFilter, setSourceFilter] = useState("");
   const [detail, setDetail] = useState(null);
+  const [categoryModalOpen, setCategoryModalOpen] = useState(false);
+  const [categoryBudgets, setCategoryBudgets] = useState(() => {
+    const saved = store.get(CATEGORY_BUDGET_KEY, {});
+    return saved && typeof saved === "object" && !Array.isArray(saved) ? saved : {};
+  });
+  const availableCategories = useMemo(
+    () => [...new Set([...CATEGORIES, ...Object.keys(categoryBudgets)])],
+    [categoryBudgets],
+  );
   const [adding, setAdding] = useState(null); // "scan" | "voice" | "manual"
   const [editing, setEditing] = useState(null); // khoản chi đang sửa
   const [reload, setReload] = useState(0);
@@ -262,19 +273,22 @@ export default function ChiTieu() {
   const lastTotal = lastMonth.reduce((s, e) => s + e.amount, 0);
   const change = lastTotal ? Math.round(((total - lastTotal) / lastTotal) * 100) : null;
   const cashTotal = inMonth.filter((e) => e.source === "CASH").reduce((s, e) => s + e.amount, 0);
-  const memberCount = room?.listMember?.length || 1;
   const isThisMonth = month === monthKey(new Date());
   const daysPassed = isThisMonth ? new Date().getDate() : Number(new Date(Number(month.slice(0, 4)), Number(month.slice(5)), 0).getDate());
 
   const categories = useMemo(() => {
     const map = new Map(CATEGORIES.map((c) => [c, { category: c, amount: 0, count: 0 }]));
+    for (const [category, budget] of Object.entries(categoryBudgets)) {
+      const current = map.get(category) || { category, amount: 0, count: 0 };
+      map.set(category, { ...current, budget: Number(budget) || 0 });
+    }
     for (const e of inMonth) {
       const row = map.get(e.category) || map.get("Khác");
       row.amount += e.amount;
       row.count += 1;
     }
-    return [...map.values()].filter((r) => r.count).sort((a, b) => b.amount - a.amount);
-  }, [inMonth]);
+    return [...map.values()].filter((r) => r.count || Number(r.budget) > 0).sort((a, b) => b.amount - a.amount);
+  }, [categoryBudgets, inMonth]);
 
   // ----- Lọc & nhóm theo ngày -----
   const shown = inMonth.filter((e) => {
@@ -304,12 +318,18 @@ export default function ChiTieu() {
     showToast(`Đã xóa "${expense.title}" và hoàn ${formatVND(expense.amount)} vào quỹ`);
   };
 
+  const saveCategoryBudget = (category, budget) => {
+    const next = { ...categoryBudgets, [category]: budget };
+    store.set(CATEGORY_BUDGET_KEY, next);
+    setCategoryBudgets(next);
+    setCategoryModalOpen(false);
+    showToast(`Đã lưu danh mục ${category} với hạn mức ${formatVND(budget)}.`);
+  };
+
   return (
     <div className="ct-page">
       <section className="db-welcome ct-welcome">
         <div>
-          <p className="db-eyebrow">Tài chính</p>
-          <h2 className="db-welcome-title">Chi tiêu</h2>
           <p className="db-hello">
             {monthLabel(month)} · {inMonth.length} khoản chi
           </p>
@@ -346,9 +366,11 @@ export default function ChiTieu() {
           <span className="ct-stat-sub">{daysPassed} ngày {isThisMonth ? "đã qua" : "trong tháng"}</span>
         </article>
         <article className="ct-stat">
-          <span className="ct-stat-label">Chia đều mỗi người</span>
-          <strong>{formatVND(Math.round(total / memberCount))}</strong>
-          <span className="ct-stat-sub">{memberCount} thành viên</span>
+          <span className="ct-stat-label">Số dư quỹ</span>
+          <strong>{formatVND(fund.cash + fund.account)}</strong>
+          <span className="ct-stat-sub">
+            <b className="ct-dot cash" /> Tiền mặt {short(fund.cash)} · <b className="ct-dot account" /> Tài khoản {short(fund.account)}
+          </span>
         </article>
         <article className="ct-stat">
           <span className="ct-stat-label">Chi theo nguồn</span>
@@ -383,8 +405,8 @@ export default function ChiTieu() {
 
           <div className="ct-chips" role="group" aria-label="Lọc theo danh mục">
             <button type="button" className={`ct-chip${!catFilter ? " on" : ""}`} onClick={() => setCatFilter("")}>Tất cả</button>
-            {CATEGORIES.map((c) => (
-              <button key={c} type="button" className={`ct-chip${catFilter === c ? " on" : ""}`} style={{ "--cat": CAT[c].color }} onClick={() => setCatFilter(catFilter === c ? "" : c)}>
+            {availableCategories.map((c) => (
+              <button key={c} type="button" className={`ct-chip${catFilter === c ? " on" : ""}`} style={{ "--cat": CAT[c]?.color || CAT.Khác.color }} onClick={() => setCatFilter(catFilter === c ? "" : c)}>
                 <i /> {c}
               </button>
             ))}
@@ -439,7 +461,7 @@ export default function ChiTieu() {
             <>
               <div className="ct-stack" aria-hidden="true">
                 {categories.map((c) => (
-                  <i key={c.category} style={{ width: `${(c.amount / total) * 100}%`, background: CAT[c.category].color }} />
+                  <i key={c.category} style={{ width: `${total ? (c.amount / total) * 100 : 0}%`, background: CAT[c.category]?.color || CAT.Khác.color }} />
                 ))}
               </div>
               <ul className="ct-cats">
@@ -449,7 +471,10 @@ export default function ChiTieu() {
                       <CatIcon category={c.category} size={32} />
                       <span className="ct-cats-main">
                         <b>{c.category}</b>
-                        <small>{c.count} khoản · {Math.round((c.amount / total) * 100)}%</small>
+                        <small>
+                          {c.count ? `${c.count} khoản · ${total ? Math.round((c.amount / total) * 100) : 0}%` : "Chưa có khoản chi"}
+                          {Number(c.budget) > 0 && ` · Hạn mức ${formatVND(c.budget)}`}
+                        </small>
                       </span>
                       <strong>{formatVND(c.amount)}</strong>
                     </button>
@@ -458,11 +483,9 @@ export default function ChiTieu() {
               </ul>
             </>
           )}
-          <div className="ct-fund">
-            <span>Quỹ còn lại</span>
-            <div><I name="cash" size={15} /> Tiền mặt <b>{formatVND(fund.cash)}</b></div>
-            <div><I name="bank" size={15} /> Tài khoản <b>{formatVND(fund.account)}</b></div>
-          </div>
+          <button className="ct-add-category" type="button" onClick={() => setCategoryModalOpen(true)}>
+            <I name="plus" size={16} /> Thêm danh mục
+          </button>
         </aside>
       </div>
 
@@ -484,6 +507,7 @@ export default function ChiTieu() {
           initialMode={editing ? "manual" : adding}
           editing={editing}
           fund={fund}
+          categories={availableCategories}
           onClose={() => {
             setAdding(null);
             setEditing(null);
@@ -504,6 +528,15 @@ export default function ChiTieu() {
         />
       )}
 
+      {categoryModalOpen && (
+        <CategoryModal
+          suggestions={[...new Set([...CATEGORY_SUGGESTIONS, ...Object.keys(categoryBudgets)])]}
+          budgets={categoryBudgets}
+          onClose={() => setCategoryModalOpen(false)}
+          onSave={saveCategoryBudget}
+        />
+      )}
+
       {canManage && !adding && !editing && !detail && <Fab onClick={() => setAdding("manual")} />}
 
       {toast && <div className="ct-toast" role="status"><I name="check" size={16} /> {toast}</div>}
@@ -518,6 +551,96 @@ function AddButton({ onClick }) {
     <button className="ct-add-btn" type="button" onClick={onClick}>
       <I name="plus" size={18} /> Thêm khoản chi
     </button>
+  );
+}
+
+function CategoryModal({ suggestions, budgets, onClose, onSave }) {
+  const [name, setName] = useState("");
+  const [limit, setLimit] = useState(0);
+  const [error, setError] = useState("");
+  useEscape(onClose);
+
+  const chooseSuggestion = (suggestion) => {
+    setName(suggestion);
+    setLimit(Number(budgets[suggestion]) || 0);
+    setError("");
+  };
+
+  const submit = (event) => {
+    event.preventDefault();
+    const category = name.trim().replace(/\s+/g, " ");
+    const amount = Number(limit);
+    if (!category) {
+      setError("Nhập tên danh mục trước khi lưu.");
+      return;
+    }
+    if (!Number.isSafeInteger(amount) || amount <= 0) {
+      setError("Hạn mức phải lớn hơn 0.");
+      return;
+    }
+    onSave(category, amount);
+  };
+
+  return (
+    <div className="ct-overlay ct-category-overlay" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
+      <section className="ct-category-dialog" role="dialog" aria-modal="true" aria-labelledby="ct-category-title">
+        <header className="ct-category-head">
+          <span className="ct-category-icon"><I name="box" size={19} /></span>
+          <div>
+            <h3 id="ct-category-title">Thêm danh mục</h3>
+            <p>Tạo danh mục và đặt hạn mức chi hàng tháng.</p>
+          </div>
+          <button className="ct-icon-btn" type="button" aria-label="Đóng" onClick={onClose}><I name="close" /></button>
+        </header>
+
+        <form className="ct-category-form" onSubmit={submit}>
+          <div className="ct-category-suggestions">
+            <span>Gợi ý danh mục</span>
+            <div>
+              {suggestions.map((suggestion) => (
+                <button
+                  className={name === suggestion ? "on" : ""}
+                  type="button"
+                  key={suggestion}
+                  aria-pressed={name === suggestion}
+                  onClick={() => chooseSuggestion(suggestion)}
+                >
+                  {suggestion}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <label className="ct-field">
+            <span>Tên danh mục</span>
+            <input
+              type="text"
+              value={name}
+              onChange={(event) => { setName(event.target.value); setError(""); }}
+              placeholder="VD: Đi lại, y tế, giải trí…"
+              maxLength={40}
+              required
+              autoFocus
+            />
+          </label>
+
+          <label className="ct-field">
+            <span>Hạn mức hàng tháng</span>
+            <span className="ct-category-money">
+              <MoneyInput className="ct-num" value={limit} onChange={setLimit} placeholder="0" aria-label="Hạn mức hàng tháng" />
+              <b>₫ / tháng</b>
+            </span>
+          </label>
+
+          {error && <div className="ct-error" role="alert"><I name="alert" size={16} /> {error}</div>}
+
+          <footer className="ct-category-foot">
+            <button className="ct-category-cancel" type="button" onClick={onClose}>Hủy</button>
+            <button className="db-btn db-btn--sm" type="submit">Lưu danh mục</button>
+          </footer>
+        </form>
+      </section>
+    </div>
   );
 }
 
@@ -576,7 +699,7 @@ function DetailSheet({ expense: summary, canEdit, onClose, onDelete, onEdit }) {
         <div className="ct-drawer-body">
           <div className="ct-detail-amount">−{formatVND(expense.amount)}</div>
           <div className="ct-detail-tags">
-            <span className="ct-tag" style={{ "--cat": CAT[expense.category]?.color }}><i className="ct-tag-dot" /> {expense.category}</span>
+            <span className="ct-tag" style={{ "--cat": CAT[expense.category]?.color || CAT.Khác.color }}><i className="ct-tag-dot" /> {expense.category}</span>
             <span className={`ct-tag ct-tag--${(expense.source || "ACCOUNT").toLowerCase()}`}>
               <I name={expense.source === "CASH" ? "cash" : "bank"} size={13} /> {SOURCE_TEXT[expense.source || "ACCOUNT"]}
             </span>
@@ -594,7 +717,7 @@ function DetailSheet({ expense: summary, canEdit, onClose, onDelete, onEdit }) {
           <ul className="ct-items-view">
             {items.map((it, idx) => (
               <li key={idx}>
-                <i style={{ background: CAT[it.category]?.color }} />
+                <i style={{ background: CAT[it.category]?.color || CAT.Khác.color }} />
                 <span className="ct-iv-name">
                   {it.name}
                   <small>{it.qty} {it.unit || "×"} {formatVND(it.price)}</small>
@@ -619,8 +742,8 @@ function DetailSheet({ expense: summary, canEdit, onClose, onDelete, onEdit }) {
               <ul className="ct-mini-cats">
                 {cats.map((c) => (
                   <li key={c.category}>
-                    <span><i style={{ background: CAT[c.category]?.color }} /> {c.category}</span>
-                    <div className="ct-mini-bar"><i style={{ width: `${(c.amount / itemsTotal) * 100}%`, background: CAT[c.category]?.color }} /></div>
+                    <span><i style={{ background: CAT[c.category]?.color || CAT.Khác.color }} /> {c.category}</span>
+                    <div className="ct-mini-bar"><i style={{ width: `${(c.amount / itemsTotal) * 100}%`, background: CAT[c.category]?.color || CAT.Khác.color }} /></div>
                     <b>{formatVND(c.amount)}</b>
                   </li>
                 ))}
@@ -697,7 +820,7 @@ const draftFromExpense = (e) =>
 const hasContent = (d) =>
   d && (d.title.trim() || d.items.some((it) => it.name.trim() || Number(it.price)));
 
-function AddSheet({ initialMode, editing, fund, onClose, onSaved }) {
+function AddSheet({ initialMode, editing, fund, categories = CATEGORIES, onClose, onSaved }) {
   const [mode, setMode] = useState(initialMode);
   const [draft, setDraft] = useState(() =>
     editing
@@ -772,13 +895,14 @@ function AddSheet({ initialMode, editing, fund, onClose, onSaved }) {
           </div>
         )}
 
-        {!draft && mode === "scan" && <ScanStep onResult={(d) => setDraft({ ...d, items: withMemory(d.items) })} />}
-        {!draft && mode === "voice" && <VoiceStep onResult={(d) => setDraft({ ...d, items: withMemory(d.items) })} />}
+        {!draft && mode === "scan" && <ScanStep onResult={(d) => setDraft({ ...d, items: withMemory(d.items, categories) })} />}
+        {!draft && mode === "voice" && <VoiceStep onResult={(d) => setDraft({ ...d, items: withMemory(d.items, categories) })} categories={categories} />}
         {draft && (
           <ReviewForm
             draft={draft}
             setDraft={setDraft}
             fund={fund}
+            categories={categories}
             editing={editing}
             onBack={mode === "manual" || editing ? null : () => setDraft(null)}
             onCancel={cancel}
@@ -906,7 +1030,7 @@ const titleCase = (s) =>
   String(s || "").toLowerCase().replace(/(^|\s)\S/g, (c) => c.toUpperCase());
 
 // ---------- Giọng nói ----------
-function VoiceStep({ onResult }) {
+function VoiceStep({ onResult, categories = CATEGORIES }) {
   const [listening, setListening] = useState(false);
   const [text, setText] = useState("");
   const [interim, setInterim] = useState("");
@@ -980,8 +1104,8 @@ function VoiceStep({ onResult }) {
   const preview = useMemo(() => {
     if (!text.trim()) return null;
     const r = parseSpeech(text);
-    return { ...r, items: withMemory(r.items) };
-  }, [text]);
+    return { ...r, items: withMemory(r.items, categories) };
+  }, [categories, text]);
 
   return (
     <div className="ct-step ct-voice">
@@ -1014,7 +1138,7 @@ function VoiceStep({ onResult }) {
         <div className="ct-voice-preview">
           <span className="ct-muted">Nhận ra {preview.items.length} món:</span>
           {preview.items.map((it) => (
-            <span key={it.id} className="ct-pill" style={{ "--cat": CAT[it.category].color }}>
+            <span key={it.id} className="ct-pill" style={{ "--cat": CAT[it.category]?.color || CAT.Khác.color }}>
               <i /> {it.name} · {formatVND(lineTotal(it))}
             </span>
           ))}
@@ -1037,7 +1161,7 @@ function VoiceStep({ onResult }) {
 // ---------- Xem lại & sửa trước khi lưu ----------
 const QUICK = [5000, 10000, 20000, 50000, 100000];
 
-function ReviewForm({ draft, setDraft, fund, editing, onBack, onCancel, onSaved }) {
+function ReviewForm({ draft, setDraft, fund, categories = CATEGORIES, editing, onBack, onCancel, onSaved }) {
   const [splitMode, setSplitMode] = useState("single"); // single | split
   const [activeId, setActiveId] = useState(null); // món đang nhập giá -> hiện nút cộng nhanh
   const [busy, setBusy] = useState(false);
@@ -1053,7 +1177,7 @@ function ReviewForm({ draft, setDraft, fund, editing, onBack, onCancel, onSaved 
               ...it,
               ...fields,
               // Đổi tên mà chưa tự chọn danh mục thì phân loại lại
-              ...(fields.name !== undefined && !it.manualCategory ? { category: smartClassify(fields.name) } : {}),
+              ...(fields.name !== undefined && !it.manualCategory ? { category: smartClassify(fields.name, categories) } : {}),
             },
       ),
     }));
@@ -1166,7 +1290,7 @@ function ReviewForm({ draft, setDraft, fund, editing, onBack, onCancel, onSaved 
                 <select
                   className="ct-cat-select"
                   value={it.category}
-                  style={{ "--cat": CAT[it.category].color }}
+                  style={{ "--cat": CAT[it.category]?.color || CAT.Khác.color }}
                   onChange={(e) => {
                     setItem(it.id, { category: e.target.value, manualCategory: true });
                     rememberCategory(it.name, e.target.value); // lần sau tự chọn đúng
@@ -1174,7 +1298,7 @@ function ReviewForm({ draft, setDraft, fund, editing, onBack, onCancel, onSaved 
                   aria-label="Danh mục"
                   title={it.category}
                 >
-                  {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
+                  {categories.map((c) => <option key={c} value={c}>{c}</option>)}
                 </select>
                 <input value={it.name} onChange={(e) => setItem(it.id, { name: e.target.value })} placeholder="Tên món" aria-label="Tên món" />
               </div>
@@ -1184,7 +1308,7 @@ function ReviewForm({ draft, setDraft, fund, editing, onBack, onCancel, onSaved 
               <button className="ct-icon-btn sm" type="button" aria-label="Xóa món" onClick={() => setDraft((d) => ({ ...d, items: d.items.filter((x) => x.id !== it.id) }))}>
                 <I name="close" size={15} />
               </button>
-              <span className="ct-item-cat" style={{ color: CAT[it.category].color }}>{it.category}</span>
+              <span className="ct-item-cat" style={{ color: CAT[it.category]?.color || CAT.Khác.color }}>{it.category}</span>
             </div>
           ))}
           {activeItem && (
@@ -1227,11 +1351,11 @@ function ReviewForm({ draft, setDraft, fund, editing, onBack, onCancel, onSaved 
         {cats.length > 0 && (
           <div className="ct-breakdown">
             <div className="ct-stack sm">
-              {cats.map((c) => <i key={c.category} style={{ width: `${(c.amount / subtotal) * 100}%`, background: CAT[c.category].color }} />)}
+              {cats.map((c) => <i key={c.category} style={{ width: `${(c.amount / subtotal) * 100}%`, background: CAT[c.category]?.color || CAT.Khác.color }} />)}
             </div>
             <div className="ct-breakdown-list">
               {cats.map((c) => (
-                <span key={c.category}><i style={{ background: CAT[c.category].color }} /> {c.category} <b>{formatVND(c.amount)}</b></span>
+                <span key={c.category}><i style={{ background: CAT[c.category]?.color || CAT.Khác.color }} /> {c.category} <b>{formatVND(c.amount)}</b></span>
               ))}
             </div>
           </div>
