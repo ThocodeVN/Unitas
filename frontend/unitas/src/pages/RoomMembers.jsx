@@ -6,10 +6,46 @@ import {
   approveMember,
   rejectMember,
   transferTreasurer,
+  removeMember,
 } from "../services/roomApi";
+import { getSettlement, refundMember } from "../services/billApi";
+import { PayQrDialog } from "../components/BankQr";
+import { formatVND } from "../utils/format";
 
 const ROLE_LABEL = { TREASURER: "Thủ quỹ", MEMBER: "Thành viên" };
 const same = (a, b) => String(a) === String(b);
+
+// Bảng quyết toán của một thành viên với quỹ (trước khi mời ra)
+function SettlementDetails({ settlement: s, busy, onRefund }) {
+  if (s.clear) return <p>Đã quyết toán xong: không nợ quỹ, quỹ không giữ tiền dư, không còn khoản nào đang chờ.</p>;
+  return (
+    <ul className="db-settle-list">
+      {s.debt > 0 && <li><strong>Còn nợ quỹ {formatVND(s.debt)}.</strong> Nhắc người này đóng nốt ở trang Thanh toán.</li>}
+      {s.credit > 0 && (
+        <li>
+          <strong>Quỹ đang giữ {formatVND(s.credit)} tiền đóng dư</strong> của người này.
+          <span className="db-settle-actions">
+            <button className="db-btn db-btn--sm" type="button" disabled={busy} onClick={() => onRefund("ACCOUNT")}>
+              Trả lại từ quỹ
+            </button>
+          </span>
+        </li>
+      )}
+      {s.owedToMember.count > 0 && (
+        <li>
+          <strong>{s.owedToMember.count} khoản trả trước ({formatVND(s.owedToMember.amount)}) đang chờ duyệt.</strong>{" "}
+          Duyệt hoặc từ chối ở mục "Khoản trả trước" trang Thanh toán.
+        </li>
+      )}
+      {s.pending.count > 0 && (
+        <li>
+          <strong>{s.pending.count} lần báo đóng ({formatVND(s.pending.amount)}) đang chờ xác nhận.</strong> Xử lý ở trang
+          Thanh toán trước khi mời ra.
+        </li>
+      )}
+    </ul>
+  );
+}
 
 export default function RoomMembers() {
   const { me, room, isTreasurer, onRoomChange } = useOutletContext();
@@ -19,12 +55,61 @@ export default function RoomMembers() {
   const members = room.listMember || [];
   const requests = room.pendingMembers || [];
 
+  const [settleReason, setSettleReason] = useState("");
+
   const run = async (action) => {
     setBusy(true);
     setError("");
     try {
       onRoomChange(await action());
       setDialog(null);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // Mời ra: chưa quyết toán xong thì máy chủ trả về bảng quyết toán để thủ quỹ xử lý
+  const removeOrSettle = async (member) => {
+    setBusy(true);
+    setError("");
+    try {
+      onRoomChange(await removeMember(room._id, member._id));
+      setDialog(null);
+    } catch (err) {
+      if (err.status === 409 && err.data?.settlement) {
+        setSettleReason("");
+        setDialog({ type: "settle", member, settlement: err.data.settlement });
+      } else {
+        setError(err.message);
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // Trả lại tiền đóng dư rồi tải lại bảng quyết toán
+  // Trả lại chuyển khoản: mở mã VietQR của thành viên (có sẵn số tiền), chuyển xong mới ghi nhận
+  const [refundQr, setRefundQr] = useState(null); // { member, amount, bank }
+  const openRefundQr = async (member, settlement) => {
+    setBusy(true);
+    try {
+      const { bank } = await getSettlement(member._id);
+      setRefundQr({ member, amount: settlement.credit, bank });
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const refund = async (member, source) => {
+    setBusy(true);
+    setError("");
+    try {
+      const { settlement } = await refundMember(member._id, source);
+      setDialog({ type: "settle", member, settlement });
     } catch (err) {
       setError(err.message);
     } finally {
@@ -82,14 +167,24 @@ export default function RoomMembers() {
                     {ROLE_LABEL[member.roleInRoom] || "Thành viên"}
                   </span>
                   {isTreasurer && !isMe && (
-                    <button
-                      className="db-btn db-btn--ghost db-btn--sm"
-                      type="button"
-                      disabled={busy}
-                      onClick={() => setDialog({ type: "transfer", member })}
-                    >
-                      Chuyển quyền
-                    </button>
+                    <>
+                      <button
+                        className="db-btn db-btn--ghost db-btn--sm"
+                        type="button"
+                        disabled={busy}
+                        onClick={() => setDialog({ type: "transfer", member })}
+                      >
+                        Chuyển quyền
+                      </button>
+                      <button
+                        className="db-btn db-btn--outline-danger db-btn--sm"
+                        type="button"
+                        disabled={busy}
+                        onClick={() => setDialog({ type: "remove", member })}
+                      >
+                        Mời ra
+                      </button>
+                    </>
                   )}
                 </li>
               );
@@ -141,6 +236,84 @@ export default function RoomMembers() {
         </section>
         )}
       </div>
+
+      {dialog?.type === "remove" && (
+        <ConfirmDialog
+          title="Mời thành viên ra khỏi phòng?"
+          confirmLabel="Mời ra"
+          danger
+          busy={busy}
+          onCancel={() => setDialog(null)}
+          onConfirm={() => removeOrSettle(dialog.member)}
+        >
+          <strong>{dialog.member.fullName}</strong> sẽ không còn ở trong phòng. Các việc phòng chưa làm của
+          người này sẽ bị bỏ; các khoản đã đóng và đã chi vẫn được giữ trong lịch sử.
+        </ConfirmDialog>
+      )}
+
+      {dialog?.type === "settle" && (
+        <ConfirmDialog
+          title={`Quyết toán với ${dialog.member.fullName}`}
+          confirmLabel={dialog.settlement.clear ? "Mời ra" : "Vẫn mời ra"}
+          danger
+          busy={busy}
+          onCancel={() => setDialog(null)}
+          onConfirm={() => {
+            const s = dialog.settlement;
+            if (s.clear) return run(() => removeMember(room._id, dialog.member._id));
+            if (s.pending.count) return setError("Hãy xác nhận hoặc từ chối các lần báo đóng đang chờ ở trang Thanh toán trước.");
+            if (!settleReason.trim()) return setError("Ghi lý do để cả phòng biết vì sao vẫn mời ra khi chưa quyết toán xong.");
+            run(() => removeMember(room._id, dialog.member._id, { force: true, reason: settleReason.trim() }));
+          }}
+        >
+          <SettlementDetails
+            settlement={dialog.settlement}
+            busy={busy}
+            onRefund={(source) => (source === "ACCOUNT" ? openRefundQr(dialog.member, dialog.settlement) : refund(dialog.member, source))}
+          />
+          {!dialog.settlement.clear && !dialog.settlement.pending.count && (
+            <label className="db-settle-reason">
+              <span>Lý do vẫn mời ra (được báo cả phòng kèm số tiền)</span>
+              <textarea
+                rows="2"
+                maxLength={200}
+                value={settleReason}
+                placeholder="VD: Bạn ấy đã trả tiền mặt trực tiếp cho thủ quỹ"
+                onChange={(e) => setSettleReason(e.target.value)}
+              />
+            </label>
+          )}
+        </ConfirmDialog>
+      )}
+
+      {refundQr && (
+        <PayQrDialog
+          title={`Trả lại tiền dư cho ${refundQr.member.fullName}`}
+          subtitle="Quét mã bằng app ngân hàng của bạn rồi bấm đã chuyển."
+          bank={refundQr.bank}
+          amount={refundQr.amount}
+          note="Unitas tra lai tien dong du"
+          onClose={() => setRefundQr(null)}
+        >
+          <div className="pf-foot">
+            <button className="pf-btn pf-btn--ghost" type="button" onClick={() => setRefundQr(null)}>
+              Để sau
+            </button>
+            <button
+              className="pf-btn"
+              type="button"
+              disabled={busy}
+              onClick={async () => {
+                const { member } = refundQr;
+                setRefundQr(null);
+                await refund(member, "ACCOUNT");
+              }}
+            >
+              {refundQr.bank ? "Tôi đã chuyển xong" : "Đã chuyển bằng cách khác"}
+            </button>
+          </div>
+        </PayQrDialog>
+      )}
 
       {dialog?.type === "transfer" && (
         <ConfirmDialog

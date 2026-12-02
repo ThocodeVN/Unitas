@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import { Outlet, useLocation } from "react-router-dom";
 import AccountMenu from "./UserMenu";
 import Icon from "./Icon";
@@ -58,16 +58,19 @@ export default function DashboardLayout({
         </header>
 
         <main className="db-view">
-          <Outlet
-            context={{
-              me,
-              room,
-              role,
-              isTreasurer: role === "TREASURER",
-              onRoomChange,
-              onLeft,
-            }}
-          />
+          {/* Trang được tải theo nhu cầu: trong lúc tải vẫn giữ menu và thanh trên */}
+          <Suspense fallback={<div className="db-page-loading" role="status" aria-live="polite">Đang tải…</div>}>
+            <Outlet
+              context={{
+                me,
+                room,
+                role,
+                isTreasurer: role === "TREASURER",
+                onRoomChange,
+                onLeft,
+              }}
+            />
+          </Suspense>
         </main>
       </div>
     </div>

@@ -9,7 +9,7 @@ const USERNAME_RE = /^[a-z0-9_.]{4,30}$/;
 
 /* ---------------- Khung chung ---------------- */
 
-function Shell({ id, title, subtitle, busy, onClose, children }) {
+export function Shell({ id, title, subtitle, busy, onClose, children }) {
   useEffect(() => {
     const onKey = (e) => {
       if (e.key === "Escape" && !busy) onClose();
@@ -51,7 +51,7 @@ function Shell({ id, title, subtitle, busy, onClose, children }) {
   );
 }
 
-function Field({ id, label, optional, error, prefix, type = "text", children, ...props }) {
+export function Field({ id, label, optional, error, prefix, type = "text", children, ...props }) {
   const [shown, setShown] = useState(false);
   const isPassword = type === "password";
   return (
@@ -90,7 +90,7 @@ function Field({ id, label, optional, error, prefix, type = "text", children, ..
   );
 }
 
-function Footer({ busy, disabled, label, busyLabel, onClose }) {
+export function Footer({ busy, disabled, label, busyLabel, onClose }) {
   return (
     <footer className="pf-foot">
       <button className="pf-btn pf-btn--ghost" type="button" disabled={busy} onClick={onClose}>

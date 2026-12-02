@@ -17,8 +17,17 @@ async function request(method, path, body, fallback) {
 }
 
 // -> { expenses, categories }  (không kèm ảnh hóa đơn)
-export const listExpenses = () =>
-  request("GET", "/finance/expenses", null, "Không tải được danh sách chi tiêu");
+// month "YYYY-MM": chỉ tải tháng đó và tháng trước (để so sánh); bỏ trống = tất cả
+export const listExpenses = (month) =>
+  request("GET", `/finance/expenses${month ? `?month=${month}` : ""}`, null, "Không tải được danh sách chi tiêu");
+
+// Các khoản chi đã xóa (xóa mềm), mới xóa trước -> { expenses }
+export const listDeletedExpenses = () =>
+  request("GET", "/finance/expenses?deleted=1", null, "Không tải được các khoản đã xóa");
+
+// Khôi phục khoản chi đã xóa (khoản chi từ quỹ thì quỹ bị trừ lại) -> { expense, fundBalance }
+export const restoreExpense = (id) =>
+  request("POST", `/finance/expenses/${id}/restore`, null, "Không khôi phục được khoản chi");
 
 // -> { expense }  (kèm ảnh hóa đơn nếu có)
 export const getExpense = (id) =>
@@ -36,7 +45,29 @@ export const updateExpense = (id, payload) =>
 export const deleteExpense = (id) =>
   request("DELETE", `/finance/expenses/${id}`, null, "Không xóa được khoản chi");
 
-// Gửi ảnh hóa đơn (data URL đã thu nhỏ) để đọc chữ -> { text }
-// Máy chủ chưa bật dịch vụ đọc ảnh thì trả lỗi 501
-export const scanReceipt = (image) =>
-  request("POST", "/finance/receipts/scan", { image }, "Không đọc được hóa đơn");
+// Gửi ảnh hóa đơn để đọc. image: ảnh màu đã thu nhỏ (AI đọc); ocrImage: ảnh đã làm rõ (Tesseract đọc)
+// -> { ai: { store, date, source, title, items, discount, total, readable } } nếu máy chủ có AI
+//    { text } nếu đọc bằng Tesseract (giao diện tự tách món)
+export const scanReceipt = (image, ocrImage) =>
+  request("POST", "/finance/receipts/scan", { image, ocrImage }, "Không đọc được hóa đơn");
+
+// Hiểu câu nói bằng AI -> { store, date, source, title, items, ... } hoặc null nếu máy chủ chưa bật AI
+export const parseSpeechAi = (text) =>
+  request("POST", "/finance/speech/parse", { text }, "Không phân tích được câu nói")
+    .then((d) => d.ai || null)
+    .catch(() => null);
+
+// Danh mục chi của phòng (có sẵn + tự tạo) kèm hạn mức mỗi tháng
+// -> { categories: [{ name, budget, builtIn }] }
+export const listCategories = () =>
+  request("GET", "/finance/categories", null, "Không tải được danh mục");
+
+// Thêm danh mục mới hoặc đổi hạn mức: { name, budget } -> { categories }
+export const saveCategory = (name, budget) =>
+  request("PUT", "/finance/categories", { name, budget }, "Không lưu được danh mục");
+
+// Tiền thành viên đóng vào quỹ (đã được xác nhận), để trang Giao dịch hiện chung với khoản chi
+// -> { incomes: [{ _id, title, amount, date, source, member, recordedBy, fees, period, from }] }
+// month "YYYY-MM": chỉ tải tháng đó và tháng trước
+export const listIncomes = (month) =>
+  request("GET", `/finance/incomes${month ? `?month=${month}` : ""}`, null, "Không tải được các khoản thu");

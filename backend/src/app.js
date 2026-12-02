@@ -7,8 +7,14 @@ import { protect } from "./middleware/auth.js";
 import financeRoutes from "./modules/finance/financeRoutes.js";
 import dutyRoutes from "./modules/duty/dutyRoutes.js";
 import notificationRoutes from "./modules/notification/notificationRoutes.js";
+import { rateLimit, securityHeaders } from "./middleware/security.js";
 
 const app = express();
+
+// Chạy sau proxy (Render, Railway...) thì lấy đúng IP người dùng để giới hạn số lần gọi
+app.set("trust proxy", 1);
+app.disable("x-powered-by"); // không lộ là Express
+app.use(securityHeaders);
 
 app.use(
   cors({
@@ -23,6 +29,17 @@ app.use(cookieParser());
 app.get("/api/health", (req, res) => {
   res.json({ status: "ok", message: "Unitas backend đang chạy" });
 });
+
+// Chống dò mật khẩu / spam email: giới hạn số lần thử theo IP
+const MIN = 60 * 1000;
+app.use("/api/auth/login", rateLimit({ windowMs: 15 * MIN, max: 10, message: "Bạn đăng nhập sai quá nhiều lần." }));
+app.use("/api/auth/register", rateLimit({ windowMs: 60 * MIN, max: 10, message: "Đăng ký quá nhiều tài khoản." }));
+app.use("/api/auth/forgot-password", rateLimit({ windowMs: 15 * MIN, max: 5, message: "Gửi yêu cầu đặt lại mật khẩu quá nhiều lần." }));
+app.use("/api/auth/reset-password", rateLimit({ windowMs: 15 * MIN, max: 10, message: "Thử đặt lại mật khẩu quá nhiều lần." }));
+app.use("/api/finance/receipts/scan", rateLimit({ windowMs: 10 * MIN, max: 30, message: "Quét hóa đơn quá nhiều lần." }));
+app.use("/api/finance/speech/parse", rateLimit({ windowMs: 10 * MIN, max: 60, message: "Phân tích giọng nói quá nhiều lần." }));
+// Giới hạn chung cho mọi API (rộng, chỉ để chặn gọi dồn dập bất thường)
+app.use("/api", rateLimit({ windowMs: MIN, max: 300, message: "Bạn thao tác quá nhanh." }));
 
 app.use("/api/auth", authRoutes);
 app.use("/api/rooms", protect, roomRoutes);

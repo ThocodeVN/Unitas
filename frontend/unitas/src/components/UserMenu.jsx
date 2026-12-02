@@ -3,6 +3,8 @@ import { createPortal } from "react-dom";
 import Avatar from "./Avatar";
 import AvatarDialog from "./AvatarDialog";
 import { ProfileDialog, PasswordDialog } from "./ProfileDialogs";
+import { BankAccountDialog } from "./BankQr";
+import { bankByBin } from "../utils/vietqr";
 
 const ROLE_LABEL = { TREASURER: "Thủ quỹ", MEMBER: "Thành viên" };
 
@@ -37,6 +39,14 @@ const LockIcon = () => (
   <svg {...svgProps}>
     <rect x="5" y="11" width="14" height="9" rx="2.5" />
     <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+  </svg>
+);
+const QrIcon = () => (
+  <svg {...svgProps}>
+    <rect x="4" y="4" width="6" height="6" rx="1" />
+    <rect x="14" y="4" width="6" height="6" rx="1" />
+    <rect x="4" y="14" width="6" height="6" rx="1" />
+    <path d="M14 14h2v2h-2zM18 14h2M14 18h2M18 18h2v2" />
   </svg>
 );
 const LogoutIcon = () => (
@@ -141,6 +151,14 @@ export default function UserMenu({ user, role, onLogout, onUserChange }) {
                 <dt>Phòng</dt>
                 <dd>{role ? ROLE_LABEL[role] : "Chưa tham gia"}</dd>
               </div>
+              <div className="um-row">
+                <dt>Nhận tiền</dt>
+                <dd>
+                  {bankByBin(user.bank?.bin) && user.bank?.account
+                    ? `${bankByBin(user.bank.bin).code} ••${user.bank.account.slice(-4)}`
+                    : "Chưa thêm"}
+                </dd>
+              </div>
               {joined && (
                 <div className="um-row">
                   <dt>Tham gia từ</dt>
@@ -165,6 +183,14 @@ export default function UserMenu({ user, role, onLogout, onUserChange }) {
                 onClick={() => openDialog("profile")}
               >
                 <UserIcon /> Chỉnh sửa hồ sơ
+              </button>
+              <button
+                type="button"
+                className="um-item"
+                role="menuitem"
+                onClick={() => openDialog("bank")}
+              >
+                <QrIcon /> Tài khoản nhận tiền (mã QR)
               </button>
               <button
                 type="button"
@@ -213,6 +239,17 @@ export default function UserMenu({ user, role, onLogout, onUserChange }) {
           />,
           document.body,
         )}
+
+      {dialog === "bank" && (
+        <BankAccountDialog
+          user={user}
+          onClose={closeDialog}
+          onSaved={(updated) => {
+            applyUser(updated);
+            closeDialog();
+          }}
+        />
+      )}
 
       {/* Đổi mật khẩu tự hiện màn "Đã đổi" rồi người dùng bấm Xong mới đóng */}
       {dialog === "password" &&

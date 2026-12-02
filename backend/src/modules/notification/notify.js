@@ -8,6 +8,7 @@ const same = (a, b) => String(a) === String(b);
 // - self: câu viết cho chính actor ("Bạn đã ..."), lưu ở trạng thái đã đọc
 //   để chuông giống nhật ký hoạt động mà không làm tăng số chưa đọc
 // - skip: những người không nhận message (vd đã có tin riêng)
+// - quiet: hoạt động thường ngày, người nhận thấy trong chuông nhưng không tăng số chưa đọc
 // Không bao giờ ném lỗi: ghi thông báo hỏng thì thao tác chính vẫn thành công.
 export async function notify({
   users = [],
@@ -18,6 +19,7 @@ export async function notify({
   actor = null,
   self = "",
   skip = [],
+  quiet = false,
 }) {
   try {
     const seen = new Set(skip.map(String));
@@ -26,7 +28,7 @@ export async function notify({
       const id = String(u?._id ?? u);
       if (!u || seen.has(id) || (actor && same(id, actor))) continue;
       seen.add(id);
-      docs.push({ user: id, room, type, message: message.slice(0, 300), link, actor });
+      docs.push({ user: id, room, type, message: message.slice(0, 300), link, actor, ...(quiet ? { read: true, quiet: true } : {}) });
     }
     if (actor && self) {
       docs.push({
@@ -37,6 +39,7 @@ export async function notify({
         link,
         actor,
         read: true,
+        own: true, // nhật ký việc chính mình làm
       });
     }
     if (docs.length) await Notification.insertMany(docs);

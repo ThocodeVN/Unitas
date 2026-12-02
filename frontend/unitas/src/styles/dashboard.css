@@ -922,3 +922,36 @@
 .qr-actions {
   flex-wrap: wrap;
 }
+
+/* ----- Quyết toán khi mời thành viên ra ----- */
+.db-settle-list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding-left: 18px;
+}
+
+.db-settle-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.db-settle-reason {
+  display: grid;
+  gap: 6px;
+  margin-top: 14px;
+  font-size: 0.88rem;
+}
+
+.db-settle-reason textarea {
+  width: 100%;
+  padding: 9px 11px;
+  border: 1px solid var(--db-line);
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+

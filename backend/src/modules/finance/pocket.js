@@ -1,0 +1,35 @@
+import Bill from "./billModel.js";
+
+// Khoản "trả trước" (Expense.source = "MEMBER"): thành viên tự trả tiền túi cho việc chung.
+// Quy tắc chung cho cả app:
+//  - Thành viên ghi -> CHỜ DUYỆT. Thủ quỹ duyệt mới tính là quỹ nợ người đó (thủ quỹ tự ghi thì duyệt luôn).
+//  - Sau khi duyệt, nhận lại theo 1 trong 2 cách:
+//      * quỹ TRẢ LẠI NGAY (reimbursedAt) -> quỹ bị trừ, hết nợ;
+//      * chưa trả lại -> được TRỪ vào tiền đóng của kỳ SAU kỳ được duyệt (tự động khi kỳ đó chốt).
+//  - Đã được trừ vào một kỳ đã chốt thì không trả lại được nữa (tránh nhận 2 lần).
+
+const TZ = "Asia/Ho_Chi_Minh";
+const periodOf = (date) => new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(new Date(date)).slice(0, 7);
+
+// Khoản trả trước đang được tính là quỹ nợ (đã duyệt, chưa trả lại, chưa xóa).
+// Khoản cũ chưa có trường approval coi như đã duyệt.
+export const pocketCreditQuery = (roomId) => ({
+  room: roomId,
+  source: "MEMBER",
+  deletedAt: null,
+  reimbursedAt: null,
+  approval: { $nin: ["PENDING", "REJECTED"] },
+});
+
+// Kỳ mà khoản được duyệt; từ kỳ SAU kỳ này nó được trừ vào tiền đóng
+export const creditPeriod = (expense) => periodOf(expense.approvedAt || expense.createdAt);
+
+export const isApproved = (expense) => expense.approval !== "PENDING" && expense.approval !== "REJECTED";
+
+// Đã được trừ vào tiền đóng của một kỳ đã chốt chưa
+export async function isApplied(roomId, expense) {
+  if (!isApproved(expense) || expense.reimbursedAt) return false;
+  return Boolean(
+    await Bill.exists({ room: roomId, usesItems: true, closedAt: { $ne: null }, period: { $gt: creditPeriod(expense) } }),
+  );
+}

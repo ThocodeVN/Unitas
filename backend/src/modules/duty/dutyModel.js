@@ -22,6 +22,9 @@ const dutySchema = new mongoose.Schema(
     to: { type: String, default: "" },
     status: { type: String, enum: ["TODO", "DONE"], default: "TODO" },
     doneAt: { type: Date, default: null },
+    // Đã nhắc trước giờ trực / đã nhắc vì hết giờ mà chưa đánh dấu xong (mỗi loại chỉ nhắc một lần)
+    remindedAt: { type: Date, default: null },
+    lateRemindedAt: { type: Date, default: null },
     createdBy: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",

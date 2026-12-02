@@ -1,0 +1,569 @@
+/* Trang Tổng quan: dùng biến màu --db-* của dashboardShell.css nên tự theo sáng / tối */
+.db-app .ov-page {
+  display: grid;
+  gap: 18px;
+}
+
+.db-app .ov-welcome {
+  margin-bottom: 0;
+}
+
+.db-app .ov-muted {
+  color: var(--db-muted);
+  font-size: 12px;
+}
+
+/* ---------- Nút nhanh ---------- */
+.db-app .ov-quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.db-app .ov-quick-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border: 1px solid var(--db-line);
+  border-radius: 12px;
+  background: var(--db-card);
+  color: var(--db-ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 650;
+  text-decoration: none;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.db-app .ov-quick-btn span {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  place-items: center;
+  border-radius: 8px;
+  background: var(--db-field);
+  font-weight: 800;
+}
+
+.db-app .ov-quick-btn:hover {
+  border-color: var(--db-gold);
+}
+
+.db-app .ov-quick-btn.is-primary {
+  border-color: var(--db-gold);
+  background: var(--db-gold);
+  color: #171714;
+}
+
+.db-app .ov-quick-btn.is-primary span {
+  background: rgb(0 0 0 / 12%);
+}
+
+/* ---------- Phòng mới: các bước cần làm ---------- */
+.db-app .ov-setup ol {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.db-app .ov-setup-count {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--db-field);
+  color: var(--db-muted);
+  font-size: 12px;
+}
+
+.db-app .ov-setup a {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  height: 100%;
+  padding: 12px;
+  border: 1px solid var(--db-line);
+  border-radius: 12px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.db-app .ov-setup a:hover {
+  border-color: var(--db-gold);
+}
+
+.db-app .ov-setup-check {
+  display: grid;
+  width: 22px;
+  height: 22px;
+  flex: none;
+  place-items: center;
+  border: 2px solid var(--db-line);
+  border-radius: 50%;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.db-app .ov-setup li.is-done .ov-setup-check {
+  border-color: #4fbf92;
+  background: #4fbf92;
+  color: #0f2a1f;
+}
+
+.db-app .ov-setup li.is-done b {
+  color: var(--db-muted);
+  text-decoration: line-through;
+}
+
+.db-app .ov-setup-text {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+}
+
+.db-app .ov-setup-text b {
+  font-size: 13.5px;
+}
+
+.db-app .ov-setup-text small {
+  color: var(--db-muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.db-app .ov-setup-go {
+  color: var(--db-gold);
+  font-size: 20px;
+  line-height: 1;
+}
+
+@media (max-width: 900px) {
+  .db-app .ov-setup ol {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ---------- Khoản của bạn ---------- */
+.db-app .ov-mine-due {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 16px;
+  border: 1px solid color-mix(in srgb, var(--db-gold) 45%, var(--db-line));
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--db-gold) 8%, var(--db-card));
+}
+
+.db-app .ov-mine-due > div {
+  display: grid;
+  gap: 3px;
+}
+
+.db-app .ov-mine-due strong {
+  font-size: 26px;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+.db-app .ov-mine-due strong.is-late {
+  color: #e08a80;
+}
+
+.db-app .ov-mine-ok {
+  display: grid;
+  gap: 4px;
+  padding: 16px;
+  border-radius: 14px;
+  background: color-mix(in srgb, #4fbf92 12%, var(--db-card));
+}
+
+.db-app .ov-mine-ok b {
+  color: #4fbf92;
+  font-size: 17px;
+}
+
+.db-app .ov-mine-ok.is-wait {
+  background: color-mix(in srgb, var(--db-gold) 10%, var(--db-card));
+}
+
+.db-app .ov-mine-ok.is-wait b {
+  color: var(--db-gold);
+}
+
+.db-app .ov-mine-ok span {
+  color: var(--db-muted);
+  font-size: 13px;
+}
+
+.db-app .ov-topup {
+  margin: 12px 0 0;
+  color: var(--db-muted);
+  font-size: 13px;
+}
+
+.db-app .ov-owing {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 14px;
+}
+
+.db-app .ov-owing-chip {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--db-field);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.db-app .ov-owing-chip.is-due {
+  color: #e08a80;
+}
+
+.db-app .ov-owing-chip.is-pending {
+  color: var(--db-gold);
+}
+
+/* ---------- Lịch trực + tuần của bạn ---------- */
+.db-app .ov-done .db-t small {
+  text-decoration: line-through;
+}
+
+.db-app .ov-week {
+  display: grid;
+  gap: 8px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px dashed var(--db-line);
+}
+
+.db-app .ov-week-days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.db-app .ov-week-day {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 7px 0 6px;
+  border: 1px solid var(--db-line);
+  border-radius: 10px;
+}
+
+.db-app .ov-week-day small {
+  color: var(--db-muted);
+  font-size: 10.5px;
+  font-weight: 700;
+}
+
+.db-app .ov-week-day b {
+  font-size: 14px;
+}
+
+.db-app .ov-week-day i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: transparent;
+}
+
+.db-app .ov-week-day.is-today {
+  border-color: var(--db-gold);
+}
+
+.db-app .ov-week-day.is-todo i { background: var(--db-gold); }
+.db-app .ov-week-day.is-done i { background: #4fbf92; }
+.db-app .ov-week-day.is-late i { background: #e08a80; }
+
+/* ---------- Quỹ: phần chia ---------- */
+.db-app .ov-split {
+  display: flex;
+  height: 10px;
+  margin: 16px 0 12px;
+  overflow: hidden;
+  border-radius: 6px;
+  background: rgb(255 255 255 / 8%);
+  position: relative;
+  z-index: 1;
+}
+
+.db-app .ov-split i {
+  display: block;
+  height: 100%;
+}
+
+.db-app .ov-split i + i {
+  border-left: 2px solid #1a1a1a;
+}
+
+.db-app .ov-split-legend {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  position: relative;
+  z-index: 1;
+}
+
+.db-app .ov-split-legend li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+}
+
+.db-app .ov-split-legend i {
+  width: 9px;
+  height: 9px;
+  flex: none;
+  border-radius: 3px;
+}
+
+.db-app .ov-split-legend span {
+  flex: 1;
+  color: var(--db-muted);
+}
+
+.db-app .ov-split-legend b {
+  font-variant-numeric: tabular-nums;
+}
+
+.db-app .ov-split-legend li.is-warn b { color: var(--db-gold); }
+.db-app .ov-split-legend li.is-bad b { color: #e08a80; }
+
+/* ---------- Đã thu: ai đã đóng ---------- */
+.db-app .ov-payers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.db-app .ov-payer {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  width: 52px;
+}
+
+.db-app .ov-payer i {
+  position: absolute;
+  top: 16px;
+  right: 6px;
+  display: grid;
+  width: 17px;
+  height: 17px;
+  place-items: center;
+  border: 2px solid var(--db-card);
+  border-radius: 50%;
+  font-size: 9px;
+  font-style: normal;
+  font-weight: 800;
+}
+
+.db-app .ov-payer.is-paid i { background: #4fbf92; color: #0f2a1f; }
+.db-app .ov-payer.is-pending i { background: var(--db-gold); color: #171714; }
+.db-app .ov-payer.is-due i { background: #e08a80; color: #2a1210; }
+.db-app .ov-payer.is-none i { background: var(--db-field); color: var(--db-muted); }
+
+.db-app .ov-payer small {
+  overflow: hidden;
+  max-width: 100%;
+  color: var(--db-muted);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---------- Đã chi: vòng tròn ---------- */
+.db-app .ov-donut-wrap {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: 14px 0 10px;
+}
+
+.db-app .ov-donut {
+  position: relative;
+  display: grid;
+  width: 92px;
+  height: 92px;
+  flex: none;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--db-field);
+}
+
+.db-app .ov-donut::before {
+  content: "";
+  position: absolute;
+  inset: 16px;
+  border-radius: 50%;
+  background: var(--db-card);
+}
+
+.db-app .ov-donut span {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.db-app .ov-donut small {
+  margin-top: 3px;
+  color: var(--db-muted);
+  font-size: 9.5px;
+  font-weight: 600;
+}
+
+.db-app .ov-donut-legend {
+  display: grid;
+  flex: 1;
+  gap: 7px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.db-app .ov-donut-legend li {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12.5px;
+}
+
+.db-app .ov-donut-legend i {
+  width: 9px;
+  height: 9px;
+  flex: none;
+  border-radius: 3px;
+}
+
+.db-app .ov-donut-legend span {
+  overflow: hidden;
+  flex: 1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.db-app .ov-up { color: #e08a80; }
+.db-app .ov-down { color: #4fbf92; }
+
+/* ---------- Hoạt động gần đây ---------- */
+.db-app .ov-activity ul {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.db-app .ov-activity li + li {
+  border-top: 1px dashed var(--db-line);
+}
+
+.db-app .ov-activity a {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 4px;
+  color: inherit;
+  text-decoration: none;
+  border-radius: 10px;
+}
+
+.db-app .ov-activity a:hover {
+  background: var(--db-field);
+}
+
+.db-app .ov-act-icon {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  flex: none;
+  place-items: center;
+  border-radius: 50%;
+  font-weight: 800;
+}
+
+.db-app .ov-act-icon.is-in { background: #1a3026; color: #6ac395; }
+.db-app .ov-act-icon.is-out { background: #3a1d1a; color: #e08a80; }
+.db-app .ov-act-icon.is-duty { background: color-mix(in srgb, var(--db-gold) 18%, transparent); color: var(--db-gold); }
+
+.db-app .ov-act-main {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+}
+
+.db-app .ov-act-main b {
+  overflow: hidden;
+  font-size: 13.5px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.db-app .ov-act-main small {
+  color: var(--db-muted);
+  font-size: 12px;
+}
+
+.db-app .ov-act-amount {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.db-app .ov-act-amount.is-in { color: #6ac395; }
+
+/* Quỹ sinh hoạt sắp hết / âm: viền thẻ quỹ đổi màu */
+.db-app .ov-fund-low {
+  border-color: color-mix(in srgb, #e08a80 55%, transparent);
+}
+
+/* ---------- Điện thoại: việc cần làm lên trên, mọi thứ một cột ---------- */
+@media (max-width: 680px) {
+  .db-app .ov-quick {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .db-app .ov-quick-btn {
+    justify-content: center;
+    padding: 12px 10px;
+  }
+
+  .db-app .ov-mine-due .db-btn {
+    width: 100%;
+  }
+
+  .db-app .ov-week-days {
+    gap: 4px;
+  }
+}
+
+/* Giao diện sáng */
+@media (prefers-color-scheme: light) {
+  .db-app .ov-split {
+    background: rgb(0 0 0 / 8%);
+  }
+
+  .db-app .ov-act-icon.is-in { background: #eaf6ef; color: #247b58; }
+  .db-app .ov-act-icon.is-out { background: #fff0ee; color: #a9463d; }
+  .db-app .ov-act-amount.is-in { color: #247b58; }
+}

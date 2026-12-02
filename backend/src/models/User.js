@@ -28,6 +28,14 @@ const userSchema = new mongoose.Schema(
     },
     password: { type: String, select: false },
     avatar: { type: String, default: "" },
+    // Tài khoản nhận tiền (để tạo mã VietQR): thủ quỹ chuyển trả lại tiền / thành viên đóng tiền cho thủ quỹ
+    // Chuông: hiện hoạt động thường ngày của người khác (tin "im lặng") hay không
+    showRoomActivity: { type: Boolean, default: true },
+    bank: {
+      bin: { type: String, default: "" }, // mã ngân hàng NAPAS, VD 970436 = Vietcombank
+      account: { type: String, default: "" },
+      holder: { type: String, default: "" }, // IN HOA, không dấu
+    },
     googleId: { type: String, unique: true, sparse: true },
     facebookId: { type: String, unique: true, sparse: true },
     resetPasswordToken: { type: String, select: false },

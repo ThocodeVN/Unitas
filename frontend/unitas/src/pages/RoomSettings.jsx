@@ -2,12 +2,14 @@ import { useState } from "react";
 import { useOutletContext } from "react-router-dom";
 import ConfirmDialog from "../components/ConfirmDialog";
 import QrDialog from "../components/QrDialog";
-import { leaveRoom } from "../services/roomApi";
+import { leaveRoom, regenerateInviteCode, renameRoom } from "../services/roomApi";
 import { formatVND } from "../utils/format";
 
 export default function RoomSettings() {
-  const { me, room, isTreasurer, onLeft } = useOutletContext();
+  const { me, room, isTreasurer, onLeft, onRoomChange } = useOutletContext();
   const [dialog, setDialog] = useState(false);
+  const [newName, setNewName] = useState(null); // đang sửa tên phòng
+  const [confirmRegen, setConfirmRegen] = useState(false);
   const [showQr, setShowQr] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -30,6 +32,33 @@ export default function RoomSettings() {
     } catch {
       setError("Không sao chép được. Hãy chọn và sao chép mã mời thủ công.");
     }
+  };
+
+  // Đổi tên phòng / đổi mã mời (chỉ thủ quỹ)
+  const runRoomAction = async (action, message) => {
+    setBusy(true);
+    setError("");
+    try {
+      onRoomChange(await action());
+      setToast(message);
+      window.setTimeout(() => setToast(""), 2200);
+      return true;
+    } catch (err) {
+      setError(err.message);
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const saveName = async (event) => {
+    event.preventDefault();
+    const name = (newName || "").trim();
+    if (!name || name === room.roomName) {
+      setNewName(null);
+      return;
+    }
+    if (await runRoomAction(() => renameRoom(room._id, name), "Đã đổi tên phòng")) setNewName(null);
   };
 
   const leave = async () => {
@@ -67,7 +96,32 @@ export default function RoomSettings() {
           <dl className="db-settings-list">
             <div>
               <dt>Tên phòng</dt>
-              <dd>{room.roomName}</dd>
+              <dd>
+                {newName === null ? (
+                  <>
+                    {room.roomName}
+                    {isTreasurer && (
+                      <button className="db-btn db-btn--ghost db-btn--sm" type="button" style={{ marginLeft: 8 }} onClick={() => setNewName(room.roomName)}>
+                        Đổi tên
+                      </button>
+                    )}
+                  </>
+                ) : (
+                  <form onSubmit={saveName} style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                    <input
+                      id="room-name"
+                      className="db-input"
+                      value={newName}
+                      maxLength={100}
+                      autoFocus
+                      aria-label="Tên phòng mới"
+                      onChange={(e) => setNewName(e.target.value)}
+                    />
+                    <button className="db-btn db-btn--sm" type="submit" disabled={busy}>Lưu</button>
+                    <button className="db-btn db-btn--ghost db-btn--sm" type="button" onClick={() => setNewName(null)}>Hủy</button>
+                  </form>
+                )}
+              </dd>
             </div>
             <div>
               <dt>Ngày tạo</dt>
@@ -117,6 +171,16 @@ export default function RoomSettings() {
             >
               Sao chép liên kết
             </button>
+            {isTreasurer && (
+              <button
+                className="db-btn db-btn--ghost db-btn--sm"
+                type="button"
+                disabled={busy}
+                onClick={() => setConfirmRegen(true)}
+              >
+                Đổi mã mời
+              </button>
+            )}
           </div>
         </section>
       </div>
@@ -154,6 +218,20 @@ export default function RoomSettings() {
           {lastOne
             ? "Phòng sẽ bị xóa vì bạn là thành viên cuối cùng."
             : "Các lịch trực chưa làm của bạn sẽ bị xóa. Muốn quay lại bạn cần gửi yêu cầu tham gia mới."}
+        </ConfirmDialog>
+      )}
+
+      {confirmRegen && (
+        <ConfirmDialog
+          title="Đổi mã mời mới?"
+          confirmLabel="Đổi mã"
+          busy={busy}
+          onCancel={() => setConfirmRegen(false)}
+          onConfirm={async () => {
+            if (await runRoomAction(() => regenerateInviteCode(room._id), "Đã đổi mã mời mới")) setConfirmRegen(false);
+          }}
+        >
+          Mã <strong>{room.inviteCode}</strong> và liên kết mời cũ sẽ không dùng được nữa. Dùng khi lỡ chia sẻ mã cho người lạ.
         </ConfirmDialog>
       )}
 

@@ -28,8 +28,13 @@ const roomSchema = new mongoose.Schema({
       requestedAt: { type: Date, default: Date.now },
     },
   ],
-  expenseList: [
-    { type: mongoose.Schema.Types.ObjectId, ref: "ExpenseCategory" },
+  // Danh mục chi tự tạo và hạn mức chi mỗi tháng (cả danh mục có sẵn cũng đặt hạn mức được)
+  expenseCategories: [
+    {
+      _id: false,
+      name: { type: String, required: true, trim: true, maxlength: 40 },
+      budget: { type: Number, min: 0, default: 0 },
+    },
   ],
   transactionHistory: [
     { type: mongoose.Schema.Types.ObjectId, ref: "Transaction" },
@@ -45,6 +50,8 @@ const roomSchema = new mongoose.Schema({
     default: 0,
     min: [0, "Cash balance cannot be negative"],
   },
+  // Quỹ sinh hoạt (tiền quỹ không tính phần tiền nhà đang giữ) dưới mức này thì nhắc thủ quỹ gọi góp thêm
+  livingAlert: { type: Number, default: 100_000, min: 0 },
 });
 
 export default mongoose.model("Room", roomSchema);

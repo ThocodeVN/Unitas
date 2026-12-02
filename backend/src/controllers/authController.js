@@ -3,6 +3,7 @@ import bcrypt from "bcryptjs";
 import User from "../models/User.js";
 import { setAuthCookie, cookieOptions } from "../utils/token.js";
 import { sendEmail } from "../utils/sendEmail.js";
+import { bankByBin, toHolderName } from "../utils/banks.js";
 import { notify } from "../modules/notification/notify.js";
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -214,6 +215,21 @@ export const updateMe = async (req, res) => {
       errors.avatar = "Ảnh đại diện không hợp lệ";
     else if (avatar.length > 300000) errors.avatar = "Ảnh đại diện quá lớn";
     else updates.avatar = avatar;
+  }
+
+  // Tài khoản nhận tiền (mã VietQR): { bin, account, holder } hoặc null để xóa
+  if (body.bank !== undefined) {
+    if (body.bank === null) {
+      updates.bank = { bin: "", account: "", holder: "" };
+    } else {
+      const bin = String(body.bank?.bin ?? "");
+      const account = String(body.bank?.account ?? "").replace(/\s/g, "");
+      const holder = toHolderName(body.bank?.holder);
+      if (!bankByBin(bin)) errors.bank = "Chọn ngân hàng trong danh sách";
+      else if (!/^[0-9A-Za-z]{4,19}$/.test(account)) errors.bank = "Số tài khoản 4–19 ký tự, chỉ gồm chữ và số";
+      else if (holder.length < 2 || holder.length > 50) errors.bank = "Tên chủ tài khoản từ 2 đến 50 ký tự (không dấu)";
+      else updates.bank = { bin, account, holder };
+    }
   }
 
   if (Object.keys(errors).length > 0) {

@@ -1,17 +1,24 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useOutletContext } from "react-router-dom";
+import { useOutletContext, useSearchParams } from "react-router-dom";
 import { formatVND } from "../utils/format";
 import {
   createExpense,
   deleteExpense,
   getExpense,
+  listCategories,
   listExpenses,
+  listDeletedExpenses,
+  restoreExpense,
+  listIncomes,
+  saveCategory,
+  parseSpeechAi,
   scanReceipt,
   updateExpense,
 } from "../services/expenseApi";
 import { getFund } from "../services/fundApi";
 import {
   CATEGORIES,
+  otherLast,
   byCategory,
   classify,
   newItem,
@@ -26,14 +33,27 @@ const CAT = {
   "Ăn uống": { color: "#f59e0b", icon: "food" },
   "Đồ dùng chung": { color: "#3b82f6", icon: "box" },
   "Điện nước": { color: "#06b6d4", icon: "bolt" },
+  "Tiền nhà": { color: "#e3b51e", icon: "house" },
   Internet: { color: "#8b5cf6", icon: "wifi" },
   "Sửa chữa": { color: "#ef4444", icon: "wrench" },
   Khác: { color: "#8a8a84", icon: "dots" },
 };
-const SOURCE_TEXT = { CASH: "Tiền mặt", ACCOUNT: "Tài khoản" };
+// Quỹ chỉ còn một số dư: khoản chi cũ ghi "tiền mặt" cũng hiện là "Quỹ"
+const SOURCE_TEXT = { CASH: "Quỹ", ACCOUNT: "Quỹ", MEMBER: "Trả trước" };
+const SOURCE_ICON = { CASH: "bank", ACCOUNT: "bank", MEMBER: "user" };
+
+// Nhãn nguồn tiền của khoản chi; tiền túi thì kèm trạng thái hoàn tiền
+const sourceLabel = (e) => {
+  const s = e.source || "ACCOUNT";
+  if (s !== "MEMBER") return SOURCE_TEXT[s];
+  if (e.approval === "PENDING") return "Trả trước · chờ duyệt";
+  if (e.approval === "REJECTED") return "Trả trước · bị từ chối";
+  if (e.reimbursedAt) return "Trả trước · đã trả lại";
+  return e.refundPreference === "NOW" ? "Trả trước · chờ trả lại" : "Trả trước · trừ kỳ sau";
+};
 const WEEKDAY = ["Chủ nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy"];
 const EXAMPLES = [
-  "Đi chợ mua rau 25 nghìn, thịt ba chỉ 85 nghìn và 2 hộp sữa 30k bằng tiền mặt",
+  "Đi chợ mua rau 25 nghìn, thịt ba chỉ 85 nghìn và 2 hộp sữa 30k",
   "Tiền điện tháng 11 1 triệu 2 chuyển khoản",
   "Hôm qua mua giấy vệ sinh 68 nghìn với nước rửa chén 39k",
   "Sửa vòi nước hết 150 nghìn",
@@ -42,6 +62,16 @@ const EXAMPLES = [
 const SpeechRecognition =
   typeof window !== "undefined" &&
   (window.SpeechRecognition || window.webkitSpeechRecognition);
+
+// Các trình duyệt nhân Chrome này có sẵn API micro nhưng không có dịch vụ chuyển giọng nói thành chữ
+function unsupportedBrowser() {
+  const ua = navigator.userAgent;
+  if (/coc_coc_browser/i.test(ua)) return "Cốc Cốc";
+  if (/\bOPR\//.test(ua)) return "Opera";
+  if (/Vivaldi/i.test(ua)) return "Vivaldi";
+  if (navigator.brave) return "Brave";
+  return "";
+}
 
 const pad = (n) => String(n).padStart(2, "0");
 const isoDay = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -78,9 +108,9 @@ const store = {
   },
 };
 const DRAFT_KEY = "unitas_expense_draft";
+const DRAFT_IMAGE_KEY = "unitas_expense_draft_image"; // ảnh hóa đơn của bản nháp (lưu riêng vì nặng)
 const MEMORY_KEY = "unitas_category_memory";
-const CATEGORY_BUDGET_KEY = "unitas_category_budgets";
-const CATEGORY_SUGGESTIONS = [...CATEGORIES, "Đi lại", "Y tế", "Giải trí", "Tiền phòng"];
+const CATEGORY_SUGGESTIONS = [...CATEGORIES, "Đi lại", "Y tế", "Giải trí"];
 
 // Ghi nhớ danh mục người dùng tự sửa: lần sau gặp đúng món đó sẽ chọn sẵn
 const memoryKey = (name) =>
@@ -136,6 +166,56 @@ async function compressImage(file, maxSide = 1600, quality = 0.8) {
 }
 const kb = (n) => (n >= 1_048_576 ? `${(n / 1_048_576).toFixed(1)} MB` : `${Math.round(n / 1024)} KB`);
 
+// Bản ảnh riêng để máy chủ đọc chữ (không lưu lại):
+// phóng to để chữ cao ít nhất ~30px, chuyển xám và kéo giãn độ tương phản.
+async function prepareForOcr(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = reject;
+      el.src = url;
+    });
+    const longSide = Math.max(img.width, img.height);
+    const scale = Math.min(4, Math.max(1, 2000 / longSide)); // ảnh nhỏ thì phóng to tới ~2000px
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(img.width * scale);
+    canvas.height = Math.round(img.height * scale);
+    const ctx = canvas.getContext("2d");
+    ctx.imageSmoothingQuality = "high";
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+    // Xám + kéo giãn độ sáng (2% tối nhất -> đen, 2% sáng nhất -> trắng)
+    const data = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    const px = data.data;
+    const hist = new Uint32Array(256);
+    for (let i = 0; i < px.length; i += 4) {
+      const g = Math.round(px[i] * 0.299 + px[i + 1] * 0.587 + px[i + 2] * 0.114);
+      px[i] = g;
+      hist[g] += 1;
+    }
+    const total = px.length / 4;
+    let low = 0;
+    let high = 255;
+    let dark = hist[0];
+    while (low < 254 && dark < total * 0.02) dark += hist[++low];
+    let bright = hist[255];
+    while (high > low + 1 && bright < total * 0.02) bright += hist[--high];
+    const range = Math.max(1, high - low);
+    for (let i = 0; i < px.length; i += 4) {
+      const v = Math.max(0, Math.min(255, ((px[i] - low) * 255) / range));
+      px[i] = px[i + 1] = px[i + 2] = v;
+    }
+    ctx.putImageData(data, 0, 0);
+    return canvas.toDataURL("image/jpeg", 0.85);
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
 // Ô tiền tự chia dấu chấm hàng nghìn và mở bàn phím số trên điện thoại
 function MoneyInput({ value, onChange, ...rest }) {
   const text = Number(value) ? Number(value).toLocaleString("vi-VN") : "";
@@ -172,6 +252,7 @@ const PATHS = {
   search: <><circle cx="11" cy="11" r="6" /><path d="m20 20-4.2-4.2" /></>,
   close: <path d="M6 6l12 12M18 6 6 18" />,
   trash: <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />,
+  lock: <><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></>,
   receipt: <><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z" /><path d="M9 8h6M9 12h6M9 16h3" /></>,
   check: <path d="m5 12 5 5 9-10" />,
   cash: <><rect x="3" y="6" width="18" height="12" rx="2" /><circle cx="12" cy="12" r="2.5" /></>,
@@ -182,6 +263,7 @@ const PATHS = {
   food: <><path d="M5 3v8a3 3 0 0 0 6 0V3M8 3v18" /><path d="M16 3c-1.7 1.5-2 4-2 7h4V3zM18 10v11" /></>,
   box: <><path d="m3 7 9-4 9 4-9 4z" /><path d="M3 7v10l9 4 9-4V7M12 11v10" /></>,
   bolt: <path d="M13 2 4 14h7l-1 8 9-12h-7z" />,
+  house: <><path d="m3 11 9-7 9 7" /><path d="M5 10v10h14V10M10 20v-6h4v6" /></>,
   wifi: <><path d="M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0" /><circle cx="12" cy="19.5" r="1" /></>,
   wrench: <path d="M14.5 6.5a4 4 0 0 0 5 5L21 13l-8 8-3-3 6.5-6.5-1.5-1.5L8.5 16.5l-3-3 8-8z" />,
   dots: <><circle cx="5" cy="12" r="1.3" /><circle cx="12" cy="12" r="1.3" /><circle cx="19" cy="12" r="1.3" /></>,
@@ -189,6 +271,7 @@ const PATHS = {
   keyboard: <><rect x="2" y="6" width="20" height="12" rx="2" /><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10" /></>,
   alert: <><path d="M12 3 2 20h20z" /><path d="M12 10v4M12 17h.01" /></>,
   user: <><circle cx="12" cy="8" r="3.5" /><path d="M5 20c0-3.5 3.1-6 7-6s7 2.5 7 6" /></>,
+  clock: <><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></>,
   store: <><path d="M3 9l2-5h14l2 5M4 9v11h16V9" /><path d="M3 9h18M9 20v-6h6v6" /></>,
   pencil: <path d="M4 20h4L19 9l-4-4L4 16zM14 6l4 4" />,
   draft: <><path d="M5 3h10l4 4v14H5z" /><path d="M9 12h6M9 16h4" /></>,
@@ -214,10 +297,11 @@ function CatIcon({ category, size = 38 }) {
 //  TRANG CHI TIÊU
 // ======================================================================
 export default function ChiTieu() {
-  const { room } = useOutletContext();
   // Mọi thành viên đều thêm, sửa, xóa được khoản chi (đỡ việc cho thủ quỹ).
   // Muốn giới hạn lại thì đổi thành: const canManage = isTreasurer;
   const canManage = true;
+  // Chỉ thủ quỹ giữ tiền quỹ: thành viên chi tiêu là "trả trước" (thủ quỹ duyệt rồi trả lại / trừ tháng sau)
+  const { isTreasurer } = useOutletContext() || {};
   const [expenses, setExpenses] = useState(null);
   const [fund, setFund] = useState({ cash: 0, account: 0 });
   const [error, setError] = useState("");
@@ -226,34 +310,52 @@ export default function ChiTieu() {
   const [catFilter, setCatFilter] = useState("");
   const [sourceFilter, setSourceFilter] = useState("");
   const [detail, setDetail] = useState(null);
+  // Khoản thu = tiền thành viên đóng vào quỹ (đã được thủ quỹ xác nhận)
+  const [incomes, setIncomes] = useState([]);
+  const [incomeDetail, setIncomeDetail] = useState(null);
+  const [typeFilter, setTypeFilter] = useState(""); // "" = cả thu và chi | "out" | "in"
   const [categoryModalOpen, setCategoryModalOpen] = useState(false);
-  const [categoryBudgets, setCategoryBudgets] = useState(() => {
-    const saved = store.get(CATEGORY_BUDGET_KEY, {});
-    return saved && typeof saved === "object" && !Array.isArray(saved) ? saved : {};
-  });
-  const availableCategories = useMemo(
-    () => [...new Set([...CATEGORIES, ...Object.keys(categoryBudgets)])],
-    [categoryBudgets],
+  // Danh mục và hạn mức lưu trên máy chủ theo phòng: cả phòng dùng chung
+  const [roomCategories, setRoomCategories] = useState([]);
+  const categoryBudgets = useMemo(
+    () => Object.fromEntries(roomCategories.filter((c) => c.budget > 0).map((c) => [c.name, c.budget])),
+    [roomCategories],
   );
-  const [adding, setAdding] = useState(null); // "scan" | "voice" | "manual"
+  const availableCategories = useMemo(
+    () => otherLast([...new Set([...CATEGORIES, ...roomCategories.map((c) => c.name)])]),
+    [roomCategories],
+  );
+  // Mở thẳng form từ nơi khác (VD nút nhanh ở Tổng quan): /giao-dich?them=1 (hoặc ?them=quet, ?them=noi)
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [adding, setAdding] = useState(() => {
+    const want = searchParams.get("them");
+    return !want ? null : want === "quet" ? "scan" : want === "noi" ? "voice" : "manual";
+  }); // "scan" | "voice" | "manual"
+  // Bỏ ?them= khỏi địa chỉ để tải lại trang không tự mở form lần nữa
+  useEffect(() => {
+    if (searchParams.get("them")) setSearchParams({}, { replace: true });
+  }, [searchParams, setSearchParams]);
   const [editing, setEditing] = useState(null); // khoản chi đang sửa
   const [reload, setReload] = useState(0);
   const [toast, setToast] = useState("");
 
   useEffect(() => {
     let active = true;
-    Promise.all([listExpenses(), getFund()])
-      .then(([e, f]) => {
+    // Chỉ tải tháng đang xem (kèm tháng trước để so sánh), không tải cả lịch sử
+    Promise.all([listExpenses(month), getFund(), listCategories(), listIncomes(month)])
+      .then(([e, f, c, inc]) => {
         if (!active) return;
         setExpenses(e.expenses);
-        setFund({ cash: f.cashBalance, account: f.accountBalance });
+        setIncomes(inc.incomes);
+        setFund({ cash: 0, account: f.fundBalance ?? 0 }); // một quỹ
+        setRoomCategories(c.categories);
         setError("");
       })
       .catch((err) => active && setError(err.message));
     return () => {
       active = false;
     };
-  }, [reload]);
+  }, [reload, month]);
 
   const showToast = (text) => {
     setToast(text);
@@ -272,7 +374,12 @@ export default function ChiTieu() {
   const total = inMonth.reduce((s, e) => s + e.amount, 0);
   const lastTotal = lastMonth.reduce((s, e) => s + e.amount, 0);
   const change = lastTotal ? Math.round(((total - lastTotal) / lastTotal) * 100) : null;
-  const cashTotal = inMonth.filter((e) => e.source === "CASH").reduce((s, e) => s + e.amount, 0);
+  const memberTotal = inMonth.filter((e) => e.source === "MEMBER").reduce((s, e) => s + e.amount, 0);
+  const incomeInMonth = useMemo(
+    () => incomes.filter((i) => monthKey(i.date) === month),
+    [incomes, month],
+  );
+  const incomeTotal = incomeInMonth.reduce((s, i) => s + i.amount, 0);
   const isThisMonth = month === monthKey(new Date());
   const daysPassed = isThisMonth ? new Date().getDate() : Number(new Date(Number(month.slice(0, 4)), Number(month.slice(5)), 0).getDate());
 
@@ -287,28 +394,45 @@ export default function ChiTieu() {
       row.amount += e.amount;
       row.count += 1;
     }
-    return [...map.values()].filter((r) => r.count || Number(r.budget) > 0).sort((a, b) => b.amount - a.amount);
+    // Nhiều tiền trước, riêng "Khác" luôn ở cuối
+    return [...map.values()]
+      .filter((r) => r.count || Number(r.budget) > 0)
+      .sort((a, b) => (a.category === "Khác") - (b.category === "Khác") || b.amount - a.amount);
   }, [categoryBudgets, inMonth]);
 
   // ----- Lọc & nhóm theo ngày -----
-  const shown = inMonth.filter((e) => {
+  const q = query.trim().toLowerCase();
+  const shownOut = typeFilter === "in" ? [] : inMonth.filter((e) => {
     if (catFilter && e.category !== catFilter) return false;
-    if (sourceFilter && e.source !== sourceFilter) return false;
-    if (!query.trim()) return true;
-    const q = query.trim().toLowerCase();
+    if (sourceFilter && (sourceFilter === "MEMBER") !== (e.source === "MEMBER")) return false;
+    if (!q) return true;
     return (
       e.title.toLowerCase().includes(q) ||
       (e.store || "").toLowerCase().includes(q) ||
       (e.items || []).some((it) => it.name.toLowerCase().includes(q))
     );
   });
+  // Khoản thu không có danh mục chi: đang lọc danh mục thì ẩn
+  const shownIn = typeFilter === "out" || catFilter ? [] : incomeInMonth.filter((i) => {
+    if (sourceFilter === "MEMBER") return false; // khoản thu luôn vào quỹ
+    if (!q) return true;
+    return (
+      i.title.toLowerCase().includes(q) ||
+      (i.member?.fullName || "").toLowerCase().includes(q) ||
+      i.fees.some((f) => f.name.toLowerCase().includes(q))
+    );
+  });
+  const shown = [
+    ...shownOut.map((e) => ({ ...e, kind: "out" })),
+    ...shownIn.map((i) => ({ ...i, kind: "in" })),
+  ];
   const groups = [];
-  for (const e of [...shown].sort((a, b) => new Date(b.date) - new Date(a.date))) {
+  for (const e of shown.sort((a, b) => new Date(b.date) - new Date(a.date))) {
     const day = isoDay(new Date(e.date));
     let g = groups.find((x) => x.day === day);
-    if (!g) groups.push((g = { day, items: [], total: 0 }));
+    if (!g) groups.push((g = { day, items: [], out: 0, in: 0 }));
     g.items.push(e);
-    g.total += e.amount;
+    g[e.kind] += e.amount;
   }
 
   const remove = async (expense) => {
@@ -318,10 +442,10 @@ export default function ChiTieu() {
     showToast(`Đã xóa "${expense.title}" và hoàn ${formatVND(expense.amount)} vào quỹ`);
   };
 
-  const saveCategoryBudget = (category, budget) => {
-    const next = { ...categoryBudgets, [category]: budget };
-    store.set(CATEGORY_BUDGET_KEY, next);
-    setCategoryBudgets(next);
+  // Ném lỗi ra để hộp thoại hiện thông báo dưới form
+  const saveCategoryBudget = async (category, budget) => {
+    const { categories: next } = await saveCategory(category, budget);
+    setRoomCategories(next);
     setCategoryModalOpen(false);
     showToast(`Đã lưu danh mục ${category} với hạn mức ${formatVND(budget)}.`);
   };
@@ -331,10 +455,10 @@ export default function ChiTieu() {
       <section className="db-welcome ct-welcome">
         <div>
           <p className="db-hello">
-            {monthLabel(month)} · {inMonth.length} khoản chi
+            {monthLabel(month)} · {inMonth.length} khoản chi · {incomeInMonth.length} khoản thu
           </p>
         </div>
-        {canManage && <AddButton onClick={() => setAdding("manual")} />}
+        {canManage && <AddButton isTreasurer={isTreasurer} onClick={() => setAdding("manual")} />}
       </section>
 
       {error && (
@@ -361,24 +485,22 @@ export default function ChiTieu() {
           </div>
         </article>
         <article className="ct-stat">
-          <span className="ct-stat-label">Trung bình mỗi ngày</span>
-          <strong>{formatVND(daysPassed ? Math.round(total / daysPassed) : 0)}</strong>
-          <span className="ct-stat-sub">{daysPassed} ngày {isThisMonth ? "đã qua" : "trong tháng"}</span>
+          <span className="ct-stat-label">Tổng thu {monthLabel(month).toLowerCase()}</span>
+          <strong className="ct-in">+{formatVND(incomeTotal)}</strong>
+          <span className="ct-stat-sub">
+            {incomeInMonth.length} lần đóng quỹ · chi TB {formatVND(daysPassed ? Math.round(total / daysPassed) : 0)}/ngày
+          </span>
         </article>
         <article className="ct-stat">
           <span className="ct-stat-label">Số dư quỹ</span>
           <strong>{formatVND(fund.cash + fund.account)}</strong>
-          <span className="ct-stat-sub">
-            <b className="ct-dot cash" /> Tiền mặt {short(fund.cash)} · <b className="ct-dot account" /> Tài khoản {short(fund.account)}
-          </span>
+          <span className="ct-stat-sub">Tiền chung của cả phòng, cập nhật theo mọi lần thu chi</span>
         </article>
         <article className="ct-stat">
-          <span className="ct-stat-label">Chi theo nguồn</span>
-          <div className="ct-source-bar">
-            <i style={{ width: `${total ? (cashTotal / total) * 100 : 0}%` }} />
-          </div>
+          <span className="ct-stat-label">Chi từ quỹ {monthLabel(month).toLowerCase()}</span>
+          <strong>{formatVND(total - memberTotal)}</strong>
           <span className="ct-stat-sub">
-            <b className="ct-dot cash" /> Tiền mặt {short(cashTotal)} · <b className="ct-dot account" /> Tài khoản {short(total - cashTotal)}
+            {memberTotal > 0 ? `+ ${short(memberTotal)} thành viên trả trước (quỹ trả lại sau)` : "Không có khoản trả trước nào"}
           </span>
         </article>
       </section>
@@ -394,12 +516,18 @@ export default function ChiTieu() {
             </div>
             <label className="ct-search">
               <I name="search" size={16} />
-              <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Tìm khoản chi, món, cửa hàng…" />
+              <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Tìm khoản chi, món, cửa hàng, người đóng…" />
             </label>
+            <select className="ct-select" value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} aria-label="Lọc thu hay chi">
+              <option value="">Thu và chi</option>
+              <option value="out">Chỉ khoản chi</option>
+              <option value="in">Chỉ khoản thu</option>
+              <option value="deleted">Đã xóa (khôi phục được)</option>
+            </select>
             <select className="ct-select" value={sourceFilter} onChange={(e) => setSourceFilter(e.target.value)} aria-label="Lọc theo nguồn tiền">
-              <option value="">Mọi nguồn</option>
-              <option value="CASH">Tiền mặt</option>
-              <option value="ACCOUNT">Tài khoản</option>
+              <option value="">Mọi khoản</option>
+              <option value="FUND">Chi từ quỹ</option>
+              <option value="MEMBER">Thành viên trả trước</option>
             </select>
           </div>
 
@@ -412,13 +540,21 @@ export default function ChiTieu() {
             ))}
           </div>
 
-          {expenses === null && !error ? (
+          {typeFilter === "deleted" ? (
+            <DeletedExpenses
+              reload={reload}
+              onRestored={(expense) => {
+                setReload((n) => n + 1);
+                showToast(`Đã khôi phục "${expense.title}"`);
+              }}
+            />
+          ) : expenses === null && !error ? (
             <div className="ct-empty">Đang tải khoản chi…</div>
           ) : groups.length === 0 ? (
             <div className="ct-empty">
               <span className="ct-empty-icon"><I name="receipt" size={22} /></span>
-              {inMonth.length ? "Không có khoản chi nào khớp bộ lọc." : "Tháng này chưa có khoản chi nào."}
-              {canManage && !inMonth.length && (
+              {inMonth.length || incomeInMonth.length ? "Không có giao dịch nào khớp bộ lọc." : "Tháng này chưa có khoản thu chi nào."}
+              {canManage && !inMonth.length && typeFilter !== "in" && (
                 <button className="db-btn db-btn--sm" type="button" onClick={() => setAdding("scan")}>Quét hóa đơn đầu tiên</button>
               )}
             </div>
@@ -427,9 +563,28 @@ export default function ChiTieu() {
               <div className="ct-day" key={g.day}>
                 <div className="ct-day-head">
                   <span>{dayHeading(g.day)}</span>
-                  <span>{formatVND(g.total)}</span>
+                  <span>
+                    {g.in > 0 && <span className="ct-in">+{formatVND(g.in)}</span>}
+                    {g.in > 0 && g.out > 0 && " · "}
+                    {g.out > 0 && `−${formatVND(g.out)}`}
+                  </span>
                 </div>
-                {g.items.map((e) => (
+                {g.items.map((e) => e.kind === "in" ? (
+                  <button type="button" className="ct-row" key={`in-${e._id}`} onClick={() => setIncomeDetail(e)}>
+                    <span className="ct-cat-icon ct-in-icon" style={{ width: 38, height: 38 }}><I name="cash" size={18} /></span>
+                    <span className="ct-row-main">
+                      <b>{e.member?.fullName || "Thành viên"} đóng quỹ</b>
+                      <small>
+                        {e.title}
+                        {e.fees.length > 0 && ` · ${e.fees.map((f) => f.name).join(", ")}`}
+                      </small>
+                    </span>
+                    <span className="ct-row-tags">
+                      <span className={`ct-tag ct-tag--${(e.source || "ACCOUNT").toLowerCase()}`}>{SOURCE_TEXT[e.source || "ACCOUNT"]}</span>
+                    </span>
+                    <span className="ct-row-amount ct-in">+{formatVND(e.amount)}</span>
+                  </button>
+                ) : (
                   <button type="button" className="ct-row" key={e._id} onClick={() => setDetail(e)}>
                     <CatIcon category={e.category} />
                     <span className="ct-row-main">
@@ -441,8 +596,8 @@ export default function ChiTieu() {
                       </small>
                     </span>
                     <span className="ct-row-tags">
-                      {e.receiptImage && <span className="ct-tag" title="Có ảnh hóa đơn"><I name="receipt" size={13} /></span>}
-                      <span className={`ct-tag ct-tag--${(e.source || "ACCOUNT").toLowerCase()}`}>{SOURCE_TEXT[e.source || "ACCOUNT"]}</span>
+                      {(e.hasReceipt || e.receiptImage) && <span className="ct-tag" title="Có ảnh hóa đơn"><I name="receipt" size={13} /></span>}
+                      <span className={`ct-tag ct-tag--${(e.source || "ACCOUNT").toLowerCase()}`}>{sourceLabel(e)}</span>
                     </span>
                     <span className="ct-row-amount">−{formatVND(e.amount)}</span>
                   </button>
@@ -492,9 +647,17 @@ export default function ChiTieu() {
       {detail && (
         <DetailSheet
           expense={detail}
-          canEdit={canManage}
+          canEdit={canManage && detail.canEdit !== false}
           onClose={() => setDetail(null)}
           onDelete={remove}
+          onUpdated={(saved, alsoApplied) => {
+            // Cập nhật dấu "có ảnh hóa đơn" trong danh sách (danh sách không giữ ảnh cho nhẹ)
+            setExpenses((list) => list.map((x) => (x._id === saved._id ? { ...x, ...saved, receiptImage: undefined, hasReceipt: true } : x)));
+            if (alsoApplied) {
+              setReload((n) => n + 1); // các khoản cùng hóa đơn cũng vừa có ảnh
+              showToast(`Đã gắn ảnh cho cả ${alsoApplied + 1} khoản cùng hóa đơn`);
+            }
+          }}
           onEdit={(expense) => {
             setDetail(null);
             setEditing(expense);
@@ -502,10 +665,13 @@ export default function ChiTieu() {
         />
       )}
 
+      {incomeDetail && <IncomeSheet income={incomeDetail} onClose={() => setIncomeDetail(null)} />}
+
       {(adding || editing) && (
         <AddSheet
           initialMode={editing ? "manual" : adding}
           editing={editing}
+          isTreasurer={Boolean(isTreasurer)}
           fund={fund}
           categories={availableCategories}
           onClose={() => {
@@ -537,19 +703,82 @@ export default function ChiTieu() {
         />
       )}
 
-      {canManage && !adding && !editing && !detail && <Fab onClick={() => setAdding("manual")} />}
+      {canManage && !adding && !editing && !detail && <Fab label={isTreasurer ? "Thêm khoản chi" : "Ghi khoản tôi trả trước"} onClick={() => setAdding("manual")} />}
 
       {toast && <div className="ct-toast" role="status"><I name="check" size={16} /> {toast}</div>}
     </div>
   );
 }
 
+// Chi tiết một khoản thu (tiền đóng quỹ). Chỉ xem: muốn hủy thì xử lý ở trang Thanh toán / Quỹ chung
+function IncomeSheet({ income, onClose }) {
+  useEscape(onClose);
+  const fromText = {
+    BILL: "Đóng theo kỳ thanh toán",
+    CONTRIBUTION: "Đóng theo khoản đóng",
+    OTHER: "Tiền vào quỹ",
+  }[income.from];
+
+  return (
+    <div className="ct-overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <section className="ct-drawer" role="dialog" aria-modal="true" aria-label={income.title}>
+        <header className="ct-drawer-head">
+          <span className="ct-cat-icon ct-in-icon" style={{ width: 44, height: 44 }}><I name="cash" size={21} /></span>
+          <div>
+            <h3>{income.member?.fullName || "Thành viên"} đóng quỹ</h3>
+            <p>{new Date(income.date).toLocaleDateString("vi-VN", { weekday: "long", day: "2-digit", month: "2-digit", year: "numeric" })}</p>
+          </div>
+          <button className="ct-icon-btn" type="button" aria-label="Đóng" onClick={onClose}><I name="close" /></button>
+        </header>
+
+        <div className="ct-drawer-body">
+          <div className="ct-detail-amount ct-in">+{formatVND(income.amount)}</div>
+          <div className="ct-detail-tags">
+            <span className="ct-tag">{fromText}</span>
+            <span className={`ct-tag ct-tag--${(income.source || "ACCOUNT").toLowerCase()}`}>
+              <I name="bank" size={13} /> {SOURCE_TEXT[income.source || "ACCOUNT"]}
+            </span>
+          </div>
+
+          <h4>Nội dung</h4>
+          <p className="ct-note">{income.title}{income.period ? ` (kỳ ${income.period.slice(5)}/${income.period.slice(0, 4)})` : ""}</p>
+
+          {income.fees.length > 0 && (
+            <>
+              <h4>Đóng cho các khoản</h4>
+              <ul className="ct-items-view">
+                {income.fees.map((f) => (
+                  <li key={f.name}>
+                    <i style={{ background: CAT[f.name]?.color || CAT.Khác.color }} />
+                    <span className="ct-iv-name">{f.name}</span>
+                    <b>{formatVND(f.amount)}</b>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+
+          <p className="ct-muted ct-recorded">
+            <I name="user" size={14} /> {income.recordedBy ? `Thủ quỹ ${income.recordedBy} đã xác nhận` : "Đã ghi vào quỹ"}
+          </p>
+        </div>
+      </section>
+    </div>
+  );
+}
+
 // Nút vàng "Thêm khoản chi": bấm vào thẳng bảng thêm (tab Nhập tay).
 // Trong bảng vẫn có tab Quét hóa đơn / Giọng nói để đổi cách nhập.
-function AddButton({ onClick }) {
+// Thành viên không chi trực tiếp từ quỹ: khoản họ ghi luôn là "tôi trả trước", thủ quỹ duyệt rồi trả lại
+function AddButton({ onClick, isTreasurer }) {
   return (
-    <button className="ct-add-btn" type="button" onClick={onClick}>
-      <I name="plus" size={18} /> Thêm khoản chi
+    <button
+      className="ct-add-btn"
+      type="button"
+      onClick={onClick}
+      title={isTreasurer ? undefined : "Bạn ứng tiền riêng ra trả; thủ quỹ duyệt rồi trả lại hoặc trừ vào tháng sau"}
+    >
+      <I name="plus" size={18} /> {isTreasurer ? "Thêm khoản chi" : "Ghi khoản tôi trả trước"}
     </button>
   );
 }
@@ -566,7 +795,8 @@ function CategoryModal({ suggestions, budgets, onClose, onSave }) {
     setError("");
   };
 
-  const submit = (event) => {
+  const [busy, setBusy] = useState(false);
+  const submit = async (event) => {
     event.preventDefault();
     const category = name.trim().replace(/\s+/g, " ");
     const amount = Number(limit);
@@ -578,7 +808,13 @@ function CategoryModal({ suggestions, budgets, onClose, onSave }) {
       setError("Hạn mức phải lớn hơn 0.");
       return;
     }
-    onSave(category, amount);
+    setBusy(true);
+    try {
+      await onSave(category, amount);
+    } catch (err) {
+      setError(err.message);
+      setBusy(false);
+    }
   };
 
   return (
@@ -636,7 +872,7 @@ function CategoryModal({ suggestions, budgets, onClose, onSave }) {
 
           <footer className="ct-category-foot">
             <button className="ct-category-cancel" type="button" onClick={onClose}>Hủy</button>
-            <button className="db-btn db-btn--sm" type="submit">Lưu danh mục</button>
+            <button className="db-btn db-btn--sm" type="submit" disabled={busy}>{busy ? "Đang lưu…" : "Lưu danh mục"}</button>
           </footer>
         </form>
       </section>
@@ -645,10 +881,10 @@ function CategoryModal({ suggestions, budgets, onClose, onSave }) {
 }
 
 // Nút tròn nổi góc dưới (chỉ hiện trên điện thoại): bấm vào thẳng bảng thêm
-function Fab({ onClick }) {
+function Fab({ onClick, label = "Thêm khoản chi" }) {
   return (
     <div className="ct-fab">
-      <button className="ct-fab-main" type="button" aria-label="Thêm khoản chi" onClick={onClick}>
+      <button className="ct-fab-main" type="button" aria-label={label} onClick={onClick}>
         <I name="plus" size={26} />
       </button>
     </div>
@@ -658,12 +894,97 @@ function Fab({ onClick }) {
 // ======================================================================
 //  CHI TIẾT MỘT KHOẢN CHI
 // ======================================================================
-function DetailSheet({ expense: summary, canEdit, onClose, onDelete, onEdit }) {
+// Các khoản chi đã xóa (xóa mềm): ai xóa, lúc nào; người ghi hoặc thủ quỹ khôi phục được
+function DeletedExpenses({ reload, onRestored }) {
+  const [list, setList] = useState(null);
+  const [error, setError] = useState("");
+  const [busyId, setBusyId] = useState("");
+  const [tick, setTick] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    listDeletedExpenses()
+      .then((d) => active && setList(d.expenses))
+      .catch((err) => active && setError(err.message));
+    return () => {
+      active = false;
+    };
+  }, [reload, tick]);
+
+  const restore = async (e) => {
+    setBusyId(e._id);
+    setError("");
+    try {
+      await restoreExpense(e._id);
+      setTick((n) => n + 1);
+      onRestored(e);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusyId("");
+    }
+  };
+
+  if (error) return <div className="ct-error"><I name="alert" size={16} /> {error}</div>;
+  if (list === null) return <div className="ct-empty">Đang tải các khoản đã xóa…</div>;
+  if (!list.length) return <div className="ct-empty">Chưa có khoản chi nào bị xóa.</div>;
+  const when = (d) => new Date(d).toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" });
+  return (
+    <div className="ct-day">
+      <p className="ct-muted ct-deleted-note">
+        Khoản chi bị xóa không còn tính vào quỹ và thống kê (tiền đã hoàn lại quỹ), nhưng vẫn được giữ ở đây để cả phòng xem lại.
+      </p>
+      {list.map((e) => (
+        <div className="ct-row ct-row--deleted" key={e._id}>
+          <CatIcon category={e.category} />
+          <span className="ct-row-main">
+            <b>{e.title}</b>
+            <small>
+              Chi ngày {new Date(e.date).toLocaleDateString("vi-VN")} · ghi bởi {e.createdBy || "?"} · xóa bởi {e.deletedBy || "?"} lúc {when(e.deletedAt)}
+            </small>
+          </span>
+          <span className="ct-row-amount">{formatVND(e.amount)}</span>
+          {e.canEdit && (
+            <button className="db-btn db-btn--ghost db-btn--sm" type="button" disabled={busyId === e._id} onClick={() => restore(e)}>
+              {busyId === e._id ? "Đang khôi phục…" : "Khôi phục"}
+            </button>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function DetailSheet({ expense: summary, canEdit, onClose, onDelete, onEdit, onUpdated }) {
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [zoom, setZoom] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState("");
+
+  // Bổ sung / đổi ảnh hóa đơn cho khoản chi đã lưu (người ghi hoặc thủ quỹ)
+  const attachReceipt = async (file) => {
+    if (!file) return;
+    setUploading(true);
+    setUploadError("");
+    try {
+      let small = await compressImage(file);
+      if (small.dataUrl.length > 850_000) small = await compressImage(file, 1400, 0.7);
+      if (small.dataUrl.length > 850_000) small = await compressImage(file, 1200, 0.6);
+      const { expense: saved, alsoApplied } = await updateExpense(summary._id, { receiptImage: small.dataUrl });
+      const next = { ...saved, receiptImage: small.dataUrl, hasReceipt: true };
+      setFull(next);
+      onUpdated?.(next, alsoApplied || 0);
+    } catch (err) {
+      setUploadError(err.message || "Không tải ảnh lên được");
+    } finally {
+      setUploading(false);
+    }
+  };
   // Danh sách không kèm ảnh cho nhẹ: mở chi tiết thì tải thêm ảnh hóa đơn
   const [full, setFull] = useState(null);
+  const [imageError, setImageError] = useState(false);
+  const [imageTry, setImageTry] = useState(0);
   const expense = full || summary;
 
   useEffect(() => {
@@ -671,11 +992,11 @@ function DetailSheet({ expense: summary, canEdit, onClose, onDelete, onEdit }) {
     let active = true;
     getExpense(summary._id)
       .then((d) => active && setFull(d.expense))
-      .catch(() => {});
+      .catch(() => active && setImageError(true));
     return () => {
       active = false;
     };
-  }, [summary]);
+  }, [summary, imageTry]);
   const items = expense.items?.length
     ? expense.items
     : [{ name: expense.title, qty: 1, price: expense.amount, category: expense.category }];
@@ -701,17 +1022,62 @@ function DetailSheet({ expense: summary, canEdit, onClose, onDelete, onEdit }) {
           <div className="ct-detail-tags">
             <span className="ct-tag" style={{ "--cat": CAT[expense.category]?.color || CAT.Khác.color }}><i className="ct-tag-dot" /> {expense.category}</span>
             <span className={`ct-tag ct-tag--${(expense.source || "ACCOUNT").toLowerCase()}`}>
-              <I name={expense.source === "CASH" ? "cash" : "bank"} size={13} /> {SOURCE_TEXT[expense.source || "ACCOUNT"]}
+              <I name={SOURCE_ICON[expense.source || "ACCOUNT"]} size={13} /> {sourceLabel(expense)}
             </span>
             {expense.store && <span className="ct-tag"><I name="store" size={13} /> {expense.store}</span>}
           </div>
 
-          {expense.receiptImage && (
-            <button type="button" className="ct-receipt-thumb" onClick={() => setZoom(true)}>
-              <img src={expense.receiptImage} alt="Ảnh hóa đơn" />
-              <span><I name="image" size={14} /> Xem ảnh hóa đơn</span>
-            </button>
+          {/* Ảnh hóa đơn: hiện luôn nguyên ảnh để cả phòng đối chiếu (minh bạch) */}
+          {expense.source === "MEMBER" && expense.approval === "REJECTED" && (
+            <div className="ct-error">
+              <I name="alert" size={16} /> Thủ quỹ chưa duyệt: {expense.rejectNote || "không rõ lý do"}. Sửa lại khoản chi để gửi duyệt lại.
+            </div>
           )}
+          {expense.source === "MEMBER" && expense.approval === "PENDING" && (
+            <div className="ct-receipt-attach is-missing">
+              <span><I name="clock" size={15} /> Đang chờ thủ quỹ duyệt khoản trả trước này.</span>
+            </div>
+          )}
+
+          <h4>Hóa đơn</h4>
+          {expense.receiptImage ? (
+            <figure className="ct-receipt-full">
+              <button type="button" onClick={() => setZoom(true)} title="Bấm để phóng to">
+                <img src={expense.receiptImage} alt={`Ảnh hóa đơn: ${expense.title}`} />
+              </button>
+              <figcaption>
+                <span className="ct-muted">Bấm vào ảnh để phóng to</span>
+                {canEdit && (
+                  <label className="db-btn db-btn--ghost db-btn--sm ct-receipt-change">
+                    {uploading ? "Đang tải lên…" : "Đổi ảnh"}
+                    <input type="file" accept="image/*" hidden disabled={uploading} onChange={(e) => attachReceipt(e.target.files?.[0])} />
+                  </label>
+                )}
+              </figcaption>
+            </figure>
+          ) : summary.hasReceipt && !uploadError ? (
+            <div className="ct-receipt-empty" role="status">
+              {imageError ? (
+                <>
+                  <span className="ct-muted">Chưa tải được ảnh hóa đơn.</span>
+                  <button className="db-btn db-btn--ghost db-btn--sm" type="button" onClick={() => { setImageError(false); setImageTry((n) => n + 1); }}>Thử lại</button>
+                </>
+              ) : (
+                <span className="ct-muted"><I name="image" size={14} /> Đang tải ảnh hóa đơn…</span>
+              )}
+            </div>
+          ) : (
+            <div className="ct-receipt-empty">
+              <span className="ct-muted"><I name="receipt" size={15} /> Khoản chi này chưa có ảnh hóa đơn.</span>
+              {canEdit && (
+                <label className="db-btn db-btn--sm">
+                  <I name="camera" size={15} /> {uploading ? "Đang tải lên…" : "Thêm ảnh hóa đơn"}
+                  <input type="file" accept="image/*" capture="environment" hidden disabled={uploading} onChange={(e) => attachReceipt(e.target.files?.[0])} />
+                </label>
+              )}
+            </div>
+          )}
+          {uploadError && <div className="ct-error"><I name="alert" size={16} /> {uploadError}</div>}
 
           <h4>Chi tiết {items.length} món</h4>
           <ul className="ct-items-view">
@@ -758,11 +1124,21 @@ function DetailSheet({ expense: summary, canEdit, onClose, onDelete, onEdit }) {
           </p>
         </div>
 
+        {!canEdit && (
+          <footer className="ct-drawer-foot">
+            <span className="ct-muted">
+              <I name="lock" size={14} />{" "}
+              Chỉ người ghi khoản chi này hoặc thủ quỹ mới sửa / xóa được.
+            </span>
+          </footer>
+        )}
         {canEdit && (
           <footer className="ct-drawer-foot">
             {confirming ? (
               <>
-                <span className="ct-muted">Xóa và hoàn {formatVND(expense.amount)} vào quỹ?</span>
+                <span className="ct-muted">
+                  {expense.source === "MEMBER" ? "Xóa khoản chi tiền túi này?" : `Xóa và hoàn ${formatVND(expense.amount)} vào quỹ?`} Có thể khôi phục ở mục "Đã xóa".
+                </span>
                 <button className="db-btn db-btn--ghost db-btn--sm" type="button" onClick={() => setConfirming(false)}>Không</button>
                 <button className="db-btn db-btn--danger db-btn--sm" type="button" disabled={busy} onClick={async () => { setBusy(true); await onDelete(expense).catch(() => setBusy(false)); }}>
                   {busy ? "Đang xóa…" : "Xóa khoản chi"}
@@ -778,11 +1154,36 @@ function DetailSheet({ expense: summary, canEdit, onClose, onDelete, onEdit }) {
         )}
       </section>
 
-      {zoom && (
-        <div className="ct-zoom" onClick={() => setZoom(false)}>
-          <img src={expense.receiptImage} alt="Ảnh hóa đơn" />
-        </div>
-      )}
+      {zoom && <ReceiptViewer src={expense.receiptImage} onClose={() => setZoom(false)} />}
+    </div>
+  );
+}
+
+// Xem ảnh hóa đơn cỡ lớn: vừa chiều ngang, cuộn dọc (hóa đơn dài vẫn đọc rõ chữ).
+// Bấm "Phóng to" để xem ảnh đúng kích thước gốc
+function ReceiptViewer({ src, onClose }) {
+  const [actual, setActual] = useState(false);
+  useEffect(() => {
+    const onKey = (e) => e.key === "Escape" && (e.stopPropagation(), onClose());
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [onClose]);
+  return (
+    <div className="ct-zoom" role="dialog" aria-modal="true" aria-label="Ảnh hóa đơn" onClick={onClose}>
+      <div className="ct-zoom-bar" onClick={(e) => e.stopPropagation()}>
+        <button className="db-btn db-btn--ghost db-btn--sm" type="button" onClick={() => setActual((v) => !v)}>
+          {actual ? "Vừa màn hình" : "Phóng to"}
+        </button>
+        <button className="ct-icon-btn" type="button" aria-label="Đóng" onClick={onClose}><I name="close" /></button>
+      </div>
+      <div className="ct-zoom-scroll">
+        <img
+          className={actual ? "is-actual" : ""}
+          src={src}
+          alt="Ảnh hóa đơn"
+          onClick={(e) => { e.stopPropagation(); setActual((v) => !v); }}
+        />
+      </div>
     </div>
   );
 }
@@ -817,10 +1218,11 @@ const draftFromExpense = (e) =>
     ),
   });
 
+// Chỉ lưu nháp khi đã có món được nhập (tên tự điền như "Hóa đơn" không tính)
 const hasContent = (d) =>
-  d && (d.title.trim() || d.items.some((it) => it.name.trim() || Number(it.price)));
+  d && d.items.some((it) => it.name.trim() || Number(it.price));
 
-function AddSheet({ initialMode, editing, fund, categories = CATEGORIES, onClose, onSaved }) {
+function AddSheet({ initialMode, editing, isTreasurer, fund, categories = CATEGORIES, onClose, onSaved }) {
   const [mode, setMode] = useState(initialMode);
   const [draft, setDraft] = useState(() =>
     editing
@@ -833,32 +1235,43 @@ function AddSheet({ initialMode, editing, fund, categories = CATEGORIES, onClose
   const [saved, setSaved] = useState(() => (editing ? null : store.get(DRAFT_KEY, null)));
   useEscape(onClose);
 
-  // Tự lưu nháp mỗi khi sửa (không lưu ảnh vì quá nặng)
+  // Tự lưu nháp mỗi khi sửa. Ảnh hóa đơn lưu riêng và chỉ ghi khi ảnh đổi (ảnh nặng, không ghi lại mỗi lần gõ),
+  // để bấm "Tiếp tục" vẫn còn ảnh đã quét
   useEffect(() => {
     if (editing || saved) return;
     if (hasContent(draft)) store.set(DRAFT_KEY, { mode, draft: { ...draft, image: "" }, at: Date.now() });
   }, [draft, mode, editing, saved]);
+  const draftImage = draft?.image || "";
+  useEffect(() => {
+    if (editing || saved) return;
+    // Bản nháp không còn ảnh (VD chuyển sang nhập tay) thì xóa ảnh cũ để không gắn nhầm
+    store.set(DRAFT_IMAGE_KEY, draftImage || null);
+  }, [draftImage, editing, saved]);
 
+  const clearSaved = () => {
+    store.set(DRAFT_KEY, null);
+    store.set(DRAFT_IMAGE_KEY, null);
+  };
   const switchMode = (m) => {
     setMode(m);
     setDraft(m === "manual" ? emptyDraft({ items: [newItem()] }) : null);
   };
   const resume = () => {
     setMode(saved.mode === "scan" || saved.mode === "voice" ? saved.mode : "manual");
-    setDraft(saved.draft);
+    setDraft({ ...saved.draft, image: saved.draft.image || store.get(DRAFT_IMAGE_KEY, "") || "" });
     setSaved(null);
   };
   const discardSaved = () => {
-    store.set(DRAFT_KEY, null);
+    clearSaved();
     setSaved(null);
   };
   // Hủy hẳn thì bỏ nháp; đóng bằng nút X / bấm ra ngoài thì giữ để lần sau tiếp tục
   const cancel = () => {
-    if (!editing) store.set(DRAFT_KEY, null);
+    if (!editing) clearSaved();
     onClose();
   };
   const done = (count, sum) => {
-    if (!editing) store.set(DRAFT_KEY, null);
+    if (!editing) clearSaved();
     onSaved(count, sum);
   };
 
@@ -904,6 +1317,7 @@ function AddSheet({ initialMode, editing, fund, categories = CATEGORIES, onClose
             fund={fund}
             categories={categories}
             editing={editing}
+            isTreasurer={isTreasurer}
             onBack={mode === "manual" || editing ? null : () => setDraft(null)}
             onCancel={cancel}
             onSaved={done}
@@ -918,7 +1332,7 @@ const emptyDraft = (fields = {}) => ({
   title: "",
   store: "",
   date: isoDay(new Date()),
-  source: "CASH",
+  source: "ACCOUNT", // một quỹ (thành viên luôn là "Tôi trả trước")
   items: [],
   discount: 0,
   receiptTotal: null,
@@ -949,28 +1363,39 @@ function ScanStep({ onResult }) {
     let url = "";
     try {
       // Thu nhỏ ảnh trước khi gửi: nhanh hơn và đỡ tốn 4G
-      const small = await compressImage(file).catch(() => null);
+      // Máy chủ nhận ảnh hóa đơn tối đa ~900 nghìn ký tự: ảnh chi tiết quá thì nén mạnh hơn
+      let small = await compressImage(file).catch(() => null);
+      if (small && small.dataUrl.length > 850_000) small = await compressImage(file, 1400, 0.7).catch(() => small);
+      if (small && small.dataUrl.length > 850_000) small = await compressImage(file, 1200, 0.6).catch(() => small);
       url = small?.dataUrl || (await toDataUrl(file));
       setImage(url);
       setSize(small ? `${kb(small.before)} → ${kb(small.after)}` : "");
-      const { text } = await scanReceipt(url);
-      const r = parseReceiptText(text);
-      if (!r.items.length) throw new Error("Không tìm thấy món nào trên hóa đơn. Hãy chụp rõ hơn hoặc nhập tay.");
+      // Ảnh gửi đi đọc chữ: phóng to + xám + tăng tương phản (đọc tốt hơn nhiều với chữ nhỏ)
+      const ocrImage = await prepareForOcr(file).catch(() => url);
+      const res = await scanReceipt(url, ocrImage);
+      // Máy chủ có AI: nhận thẳng danh sách món. Không có: tự tách từ chữ Tesseract đọc được
+      const r = res.ai
+        ? { ...res.ai, items: res.ai.items.map((it) => newItem({ ...it, manualCategory: true })) }
+        : parseReceiptText(res.text);
+      if (!r.items.length) throw new Error("Không tìm thấy món nào trên hóa đơn. Hãy chụp thẳng, đủ sáng, thấy rõ chữ, hoặc nhập tay.");
       onResult(
         emptyDraft({
-          title: r.store ? `Mua ở ${titleCase(r.store)}` : "Hóa đơn",
-          store: titleCase(r.store),
+          title: r.title || (r.store ? `Mua ở ${r.store}` : "Hóa đơn"),
+          store: r.store,
+          date: r.date || isoDay(new Date()),
           items: r.items,
           discount: r.discount || 0,
           receiptTotal: r.total,
           image: url,
-          source: "CASH",
+          fromScan: true, // khoản này có ảnh hóa đơn: phải lưu kèm ảnh
+          source: "ACCOUNT",
+          readBy: res.ai ? "ai" : "ocr",
         }),
       );
     } catch (err) {
       // Máy chủ chưa bật đọc ảnh tự động: vẫn giữ ảnh làm chứng từ và cho nhập món
       if (err.status === 501 && url) {
-        onResult(emptyDraft({ title: "Hóa đơn", image: url, items: [newItem()], ocrOff: true }));
+        onResult(emptyDraft({ title: "Hóa đơn", image: url, fromScan: true, items: [newItem()], ocrOff: true }));
         return;
       }
       setStatus("error");
@@ -1026,8 +1451,6 @@ const toDataUrl = (file) =>
     r.onerror = reject;
     r.readAsDataURL(file);
   });
-const titleCase = (s) =>
-  String(s || "").toLowerCase().replace(/(^|\s)\S/g, (c) => c.toUpperCase());
 
 // ---------- Giọng nói ----------
 function VoiceStep({ onResult, categories = CATEGORIES }) {
@@ -1039,20 +1462,35 @@ function VoiceStep({ onResult, categories = CATEGORIES }) {
 
   useEffect(() => () => recRef.current?.abort(), []);
 
-  const analyze = (sentence = text) => {
-    const r = parseSpeech(sentence);
+  const [analyzing, setAnalyzing] = useState(false);
+  // Ưu tiên AI trên máy chủ (hiểu câu nói tự nhiên tốt hơn); chưa bật AI thì dùng bộ quy tắc
+  const analyze = async (sentence = text) => {
+    setError("");
+    setAnalyzing(true);
+    const ai = await parseSpeechAi(sentence);
+    setAnalyzing(false);
+    const r = ai?.readable
+      ? {
+          title: ai.title || (ai.store ? `Mua ở ${ai.store}` : ""),
+          place: ai.store,
+          date: ai.date,
+          source: ai.source,
+          items: ai.items.map((it) => newItem({ ...it, manualCategory: true })),
+        }
+      : parseSpeech(sentence);
     if (!r.items.length) {
       setError("Chưa nghe thấy số tiền nào. Hãy nói kèm giá, ví dụ: \"rau 25 nghìn\".");
       return;
     }
     onResult(
       emptyDraft({
-        title: r.title,
+        title: r.title || r.items[0].name,
         store: r.place,
-        date: r.date,
-        source: r.source || "CASH",
+        date: r.date || isoDay(new Date()),
+        source: "ACCOUNT",
         items: r.items,
         transcript: sentence,
+        readBy: ai?.readable ? "ai" : "rules",
       }),
     );
   };
@@ -1064,7 +1502,12 @@ function VoiceStep({ onResult, categories = CATEGORIES }) {
       return;
     }
     if (!SpeechRecognition) {
-      setError("Trình duyệt này chưa hỗ trợ nhận giọng nói. Hãy dùng Chrome/Edge, hoặc gõ câu vào ô bên dưới.");
+      setError("Trình duyệt này chưa hỗ trợ nhận giọng nói. Hãy dùng Google Chrome hoặc Microsoft Edge, hoặc gõ câu vào ô bên dưới.");
+      return;
+    }
+    const browser = unsupportedBrowser();
+    if (browser) {
+      setError(`${browser} có nút micro nhưng thường không chuyển giọng nói thành chữ được. Hãy mở trang bằng Google Chrome hoặc Microsoft Edge, hoặc gõ câu vào ô bên dưới.`);
       return;
     }
     const rec = new SpeechRecognition();
@@ -1083,21 +1526,30 @@ function VoiceStep({ onResult, categories = CATEGORIES }) {
       setInterim(live);
     };
     rec.onerror = (e) => {
-      setError(
-        e.error === "not-allowed"
-          ? "Bạn chưa cho phép dùng micro. Hãy bấm biểu tượng ổ khóa cạnh địa chỉ trang để bật."
-          : e.error === "no-speech"
-            ? "Không nghe thấy gì. Thử nói to và gần micro hơn."
-            : "Không nhận được giọng nói, hãy thử lại.",
-      );
+      // Báo đúng nguyên nhân để người dùng tự sửa được
+      const reasons = {
+        "not-allowed": "Bạn chưa cho phép dùng micro. Bấm biểu tượng ổ khóa cạnh địa chỉ trang → Micro → Cho phép, rồi tải lại trang.",
+        "service-not-allowed": "Trình duyệt đang chặn dịch vụ nhận giọng nói. Hãy dùng Google Chrome hoặc Microsoft Edge bản mới.",
+        "no-speech": "Không nghe thấy gì. Thử nói to, gần micro hơn, và kiểm tra micro chưa bị tắt tiếng.",
+        "audio-capture": "Không tìm thấy micro. Kiểm tra micro đã cắm, chưa bị ứng dụng khác chiếm (Zoom, Meet…) và đã chọn đúng micro trong cài đặt Windows.",
+        network: "Không kết nối được dịch vụ nhận giọng nói (cần Internet). Kiểm tra mạng, tắt VPN/chặn quảng cáo, hoặc thử bằng Google Chrome.",
+        "language-not-supported": "Trình duyệt này chưa hỗ trợ nhận giọng nói tiếng Việt. Hãy dùng Google Chrome.",
+        aborted: "",
+      };
+      const message = e.error in reasons ? reasons[e.error] : `Không nhận được giọng nói (mã lỗi: ${e.error}). Hãy thử lại hoặc gõ câu vào ô bên dưới.`;
+      if (message) setError(message);
     };
     rec.onend = () => {
       setListening(false);
       setInterim("");
     };
     recRef.current = rec;
-    rec.start();
-    setListening(true);
+    try {
+      rec.start();
+      setListening(true);
+    } catch {
+      setError("Không bật được micro, hãy thử lại.");
+    }
   };
 
   const stop = () => recRef.current?.stop();
@@ -1121,7 +1573,7 @@ function VoiceStep({ onResult, categories = CATEGORIES }) {
           rows={3}
           value={text + (interim ? ` ${interim}` : "")}
           onChange={(e) => setText(e.target.value)}
-          placeholder="Hoặc gõ vào đây, ví dụ: rau 25 nghìn, thịt 85k bằng tiền mặt"
+          placeholder="Hoặc gõ vào đây, ví dụ: rau 25 nghìn, thịt 85k"
         />
       </div>
 
@@ -1142,16 +1594,15 @@ function VoiceStep({ onResult, categories = CATEGORIES }) {
               <i /> {it.name} · {formatVND(lineTotal(it))}
             </span>
           ))}
-          {preview.source && <span className="ct-pill">{SOURCE_TEXT[preview.source]}</span>}
         </div>
       )}
 
       {error && <div className="ct-error"><I name="alert" size={16} /> {error}</div>}
 
       <div className="ct-step-foot">
-        <span className="ct-muted">Mẹo: nói “bằng tiền mặt” hoặc “chuyển khoản”, “hôm qua”… app sẽ tự điền.</span>
-        <button className="db-btn" type="button" disabled={!text.trim()} onClick={() => { stop(); analyze(); }}>
-          <I name="spark" size={16} /> Phân tích
+        <span className="ct-muted">Mẹo: nói “hôm qua”, “ở chợ Bà Chiểu”… app sẽ tự điền.</span>
+        <button className="db-btn" type="button" disabled={!text.trim() || analyzing} onClick={() => { stop(); analyze(); }}>
+          <I name="spark" size={16} /> {analyzing ? "Đang phân tích…" : "Phân tích"}
         </button>
       </div>
     </div>
@@ -1161,9 +1612,10 @@ function VoiceStep({ onResult, categories = CATEGORIES }) {
 // ---------- Xem lại & sửa trước khi lưu ----------
 const QUICK = [5000, 10000, 20000, 50000, 100000];
 
-function ReviewForm({ draft, setDraft, fund, categories = CATEGORIES, editing, onBack, onCancel, onSaved }) {
+function ReviewForm({ draft, setDraft, fund, categories = CATEGORIES, editing, isTreasurer, onBack, onCancel, onSaved }) {
   const [splitMode, setSplitMode] = useState("single"); // single | split
   const [activeId, setActiveId] = useState(null); // món đang nhập giá -> hiện nút cộng nhanh
+  const [viewReceipt, setViewReceipt] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const set = (fields) => setDraft((d) => ({ ...d, ...fields }));
@@ -1188,9 +1640,18 @@ function ReviewForm({ draft, setDraft, fund, categories = CATEGORIES, editing, o
   const cats = byCategory(draft.items.filter((it) => lineTotal(it) > 0));
   const mainCat = cats[0]?.category || "Khác";
   // Đang sửa: số tiền cũ sẽ được hoàn lại trước, nên được tính vào số dư có thể dùng
-  const refund = (s) => (editing && (editing.source || "ACCOUNT") === s ? editing.amount : 0);
-  const availableOf = (s) => (s === "CASH" ? fund.cash : fund.account) + refund(s);
-  const available = availableOf(draft.source);
+  const refund = editing && editing.source !== "MEMBER" ? editing.amount : 0;
+  // Một quỹ: số dư có thể dùng = số dư quỹ (+ số cũ khi đang sửa)
+  const availableOf = () => fund.account + refund;
+  // Thành viên không giữ tiền quỹ: khoản mới của thành viên luôn là "Tôi trả trước"
+  const source = !isTreasurer && !editing ? "MEMBER" : draft.source === "MEMBER" ? "MEMBER" : "ACCOUNT";
+  // Trả trước không trừ quỹ nên không giới hạn theo số dư
+  const available = source === "MEMBER" ? Infinity : availableOf(source);
+  // Khi sửa: không đổi qua lại giữa trả trước và tiền quỹ (máy chủ cũng chặn)
+  const sourceChoices = editing
+    ? editing.source === "MEMBER" ? ["MEMBER"] : ["ACCOUNT"]
+    : isTreasurer ? ["ACCOUNT", "MEMBER"] : ["MEMBER"];
+  const refundPreference = draft.refundPreference || editing?.refundPreference || "OFFSET";
   const mismatch = draft.receiptTotal && Math.abs(draft.receiptTotal - total) >= 1000;
   const canSplit = cats.length > 1 && !editing;
   const activeItem = draft.items.find((it) => it.id === activeId);
@@ -1199,9 +1660,16 @@ function ReviewForm({ draft, setDraft, fund, categories = CATEGORIES, editing, o
     setError("");
     const items = draft.items.filter((it) => it.name.trim() && lineTotal(it) > 0);
     if (!items.length) return setError("Thêm ít nhất một món có tên và giá tiền.");
-    if (total > available) return setError(`${SOURCE_TEXT[draft.source]} chỉ còn ${formatVND(available)}, không đủ cho khoản chi này.`);
+    if (total > available) return setError(`Quỹ chỉ còn ${formatVND(available)}, không đủ cho khoản chi này.`);
     const clean = (list) => list.map(({ name, qty, unit, price, category }) => ({ name: name.trim(), qty: Number(qty), unit, price: Number(price), category }));
-    const base = { date: draft.date, source: draft.source, store: draft.store, note: draft.note, receiptImage: draft.image || undefined };
+    const base = {
+      date: draft.date,
+      source,
+      store: draft.store,
+      note: draft.note,
+      receiptImage: draft.image || undefined,
+      ...(source === "MEMBER" ? { refundPreference } : {}),
+    };
 
     setBusy(true);
     try {
@@ -1238,7 +1706,10 @@ function ReviewForm({ draft, setDraft, fund, categories = CATEGORIES, editing, o
       {(draft.image || draft.transcript) && (
         <div className="ct-review-source">
           {draft.image ? (
-            <img src={draft.image} alt="Ảnh hóa đơn" />
+            <button type="button" className="ct-review-img" onClick={() => setViewReceipt(true)} title="Bấm để xem hóa đơn cỡ lớn">
+              <img src={draft.image} alt="Ảnh hóa đơn" />
+              <span><I name="image" size={13} /> Xem hóa đơn</span>
+            </button>
           ) : (
             <blockquote><I name="mic" size={15} /> “{draft.transcript}”</blockquote>
           )}
@@ -1252,7 +1723,37 @@ function ReviewForm({ draft, setDraft, fund, categories = CATEGORIES, editing, o
             <I name="spark" size={15} />{" "}
             {draft.ocrOff
               ? "Chưa đọc tự động được hóa đơn. Ảnh đã được giữ lại, bạn nhập các món bên dưới nhé (danh mục tự chọn theo tên món)."
-              : `Đã tự điền ${draft.items.length} món và phân loại. Kiểm tra lại trước khi lưu nhé.`}
+              : draft.readBy === "ai"
+                ? `AI đã đọc ${draft.items.length} món và phân loại. Kiểm tra lại trước khi lưu nhé.`
+                : draft.readBy === "ocr"
+                  ? `Đã đọc ${draft.items.length} món bằng chế độ miễn phí (có thể sai số với ảnh mờ). Hãy so với hóa đơn trước khi lưu.`
+                  : `Đã tự điền ${draft.items.length} món và phân loại. Kiểm tra lại trước khi lưu nhé.`}
+          </div>
+        )}
+
+        {/* Ảnh hóa đơn đi kèm: báo rõ sẽ lưu, hoặc cảnh báo nếu ảnh đã mất (VD bản nháp cũ) */}
+        {draft.image ? (
+          <div className="ct-receipt-attach is-ok">
+            <I name="receipt" size={15} /> Ảnh hóa đơn sẽ được lưu kèm khoản chi để cả phòng xem lại.
+          </div>
+        ) : draft.fromScan && (
+          <div className="ct-receipt-attach is-missing">
+            <span><I name="alert" size={15} /> Bản nháp này không còn ảnh hóa đơn. Chọn lại ảnh để lưu kèm.</span>
+            <label className="db-btn db-btn--sm">
+              <I name="camera" size={15} /> Chọn lại ảnh
+              <input
+                type="file"
+                accept="image/*"
+                hidden
+                onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  if (!file) return;
+                  let small = await compressImage(file).catch(() => null);
+                  if (small && small.dataUrl.length > 850_000) small = await compressImage(file, 1200, 0.6).catch(() => small);
+                  if (small) set({ image: small.dataUrl });
+                }}
+              />
+            </label>
           </div>
         )}
 
@@ -1269,15 +1770,43 @@ function ReviewForm({ draft, setDraft, fund, categories = CATEGORIES, editing, o
 
         <div className="ct-field">
           <span>Trả bằng</span>
-          <div className="ct-seg">
-            {["CASH", "ACCOUNT"].map((s) => (
-              <button key={s} type="button" className={draft.source === s ? "on" : ""} onClick={() => set({ source: s })}>
-                <I name={s === "CASH" ? "cash" : "bank"} size={16} />
-                <span>{SOURCE_TEXT[s]}<small>còn {formatVND(availableOf(s))}</small></span>
-              </button>
-            ))}
-          </div>
+          {sourceChoices.length > 1 ? (
+            <div className="ct-seg">
+              {sourceChoices.map((s) => (
+                <button key={s} type="button" className={source === s ? "on" : ""} onClick={() => set({ source: s })}>
+                  <I name={SOURCE_ICON[s]} size={16} />
+                  <span>
+                    {s === "MEMBER" ? "Tôi trả trước" : "Tiền quỹ"}
+                    <small>{s === "MEMBER" ? "tiền của tôi, quỹ trả lại sau" : `còn ${formatVND(availableOf(s))}`}</small>
+                  </span>
+                </button>
+              ))}
+            </div>
+          ) : (
+            <div className="ct-pocket-note">
+              <I name="user" size={16} />
+              <span>
+                <b>Tôi trả trước</b> bằng tiền của mình. Thủ quỹ duyệt rồi trả lại cho bạn, hoặc trừ vào tiền đóng tháng sau.
+              </span>
+            </div>
+          )}
         </div>
+
+        {source === "MEMBER" && (
+          <div className="ct-field">
+            <span>Bạn muốn nhận lại thế nào?</span>
+            <div className="ct-seg">
+              {[
+                { v: "OFFSET", label: "Trừ vào tiền đóng tháng sau", hint: "không ai phải chuyển tiền" },
+                { v: "NOW", label: "Trả lại cho tôi", hint: "thủ quỹ chuyển lại ngay" },
+              ].map((o) => (
+                <button key={o.v} type="button" className={refundPreference === o.v ? "on" : ""} onClick={() => set({ refundPreference: o.v })}>
+                  <span>{o.label}<small>{o.hint}</small></span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
 
         {/* Bảng món */}
         <div className="ct-items">
@@ -1380,7 +1909,7 @@ function ReviewForm({ draft, setDraft, fund, categories = CATEGORIES, editing, o
         </label>
 
         {total > available && (
-          <div className="ct-warn"><I name="alert" size={16} /> {SOURCE_TEXT[draft.source]} chỉ còn {formatVND(available)}. Chọn nguồn khác hoặc chuyển đổi tiền ở trang Quỹ chung.</div>
+          <div className="ct-warn"><I name="alert" size={16} /> Quỹ chỉ còn {formatVND(available)}. Nếu bạn ứng tiền riêng ra trả, hãy chọn "Tôi trả trước".</div>
         )}
         {error && <div className="ct-error"><I name="alert" size={16} /> {error}</div>}
       </div>
@@ -1395,6 +1924,7 @@ function ReviewForm({ draft, setDraft, fund, categories = CATEGORIES, editing, o
           {busy ? "Đang lưu…" : editing ? "Lưu thay đổi" : splitMode === "split" && canSplit ? `Lưu ${cats.length} khoản` : "Lưu khoản chi"}
         </button>
       </footer>
+      {viewReceipt && draft.image && <ReceiptViewer src={draft.image} onClose={() => setViewReceipt(false)} />}
     </div>
   );
 }

@@ -1595,3 +1595,1396 @@
     animation: none;
   }
 }
+
+/* ---------- Chờ thủ quỹ xác nhận / lịch sử báo đóng ---------- */
+.pay-confirm-card {
+  display: grid;
+  gap: 12px;
+}
+
+.pay-confirm-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pay-confirm-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  padding: 12px 14px;
+  border: 1px solid var(--pay-line);
+  border-radius: 12px;
+}
+
+.pay-confirm-who {
+  display: flex;
+  min-width: 0;
+  flex: 1 1 240px;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.pay-confirm-who small {
+  color: var(--db-muted, #6b6b65);
+  font-size: 12.5px;
+}
+
+.pay-confirm-amount {
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+
+.pay-confirm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+@media (max-width: 600px) {
+  .pay-confirm-actions { width: 100%; }
+  .pay-confirm-actions .pay-button { flex: 1 1 40%; }
+  .pay-confirm-actions .pay-button--primary { order: -1; flex-basis: 100%; }
+}
+
+/* ----- Chọn kỳ + trạng thái chốt kỳ ----- */
+.pay-period-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.pay-period-current {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.pay-period-current strong {
+  font-size: 1.05rem;
+}
+
+.pay-period-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--pay-line);
+  font-size: 0.8rem;
+  color: var(--db-muted, #6b6b63);
+}
+
+.pay-period-badge svg,
+.pay-close-note svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+
+.pay-period-badge.is-closed {
+  border-color: transparent;
+  background: var(--pay-green-bg);
+  color: var(--pay-green);
+}
+
+.pay-close-note {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 14px;
+  padding: 10px 12px;
+  border: 1px dashed var(--pay-line);
+  border-radius: 12px;
+  font-size: 0.88rem;
+  color: var(--db-muted, #6b6b63);
+}
+
+.pay-close-note span {
+  flex: 1;
+}
+
+.pay-close-note.is-closed {
+  border-style: solid;
+  border-color: transparent;
+  background: var(--pay-green-bg);
+  color: var(--pay-green);
+}
+
+.pay-confirm-row.is-done {
+  opacity: 0.72;
+}
+
+@media (max-width: 560px) {
+  .pay-period-bar .pay-button {
+    flex: 1;
+  }
+
+  .pay-period-current {
+    order: -1;
+    width: 100%;
+  }
+
+  .pay-close-note {
+    flex-wrap: wrap;
+  }
+
+  .pay-close-note .pay-button {
+    width: 100%;
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  .pay-period-badge.is-closed,
+  .pay-close-note.is-closed {
+    background: #1a3026;
+    color: #6ac395;
+  }
+}
+
+/* ----- Thủ quỹ đặt khoản cần đóng ----- */
+.pay-close-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.pay-items-editor {
+  display: grid;
+  gap: 10px;
+  margin: 0 0 16px;
+  padding: 14px;
+  border: 1px solid var(--pay-line);
+  border-radius: 14px;
+}
+
+.pay-item-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) auto auto auto;
+  align-items: center;
+  gap: 8px;
+}
+
+.pay-item-name,
+.pay-items-reason {
+  width: 100%;
+  padding: 9px 11px;
+  border: 1px solid var(--pay-line);
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+.pay-item-per {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+
+.pay-item-quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pay-bill-amount--wide {
+  width: 100%;
+}
+
+.pay-confirm-actual {
+  width: 150px;
+}
+
+.pay-carry-row th,
+.pay-carry-row td {
+  background: rgb(229 182 0 / 6%);
+}
+
+.pay-carry-amount {
+  display: block;
+  margin-top: 4px;
+  font-size: 0.75rem;
+  color: var(--db-muted, #6b6b63);
+}
+
+@media (max-width: 640px) {
+  .pay-item-row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .pay-item-name {
+    grid-column: 1 / -1;
+  }
+
+  .pay-confirm-actual {
+    width: 100%;
+  }
+}
+
+/* ----- Khoản trả trước: phần đã xử lý thu gọn ----- */
+.pay-history {
+  margin-top: 10px;
+  border-top: 1px dashed var(--pay-line);
+  padding-top: 8px;
+}
+
+.pay-history summary {
+  cursor: pointer;
+  font-size: 0.85rem;
+  color: var(--db-muted, #6b6b63);
+  padding: 4px 0;
+}
+
+.pay-carry-amount--due {
+  color: #e5b600;
+  font-weight: 600;
+}
+
+/* ----- Quét phiếu thu tiền phòng ----- */
+.pay-scan-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.pay-scan-bar label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.pay-scan-bar label.is-busy {
+  opacity: 0.7;
+  cursor: progress;
+}
+
+.pay-scan-bar svg {
+  width: 16px;
+  height: 16px;
+}
+
+.pay-bill-amount input.is-blank {
+  outline: 1px dashed #e5b600;
+  outline-offset: -1px;
+}
+
+.pay-receipt-img {
+  display: block;
+  width: 100%;
+  max-height: 70vh;
+  object-fit: contain;
+  border-radius: 10px;
+  background: #fff;
+}
+
+@media (max-width: 640px) {
+  .pay-item-row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+
+
+/* =====================================================================
+   Bố cục mới trang Thanh toán (pay2): theo thứ tự công việc
+   ===================================================================== */
+.pay2 {
+  gap: 14px;
+}
+
+/* Thanh trên: chọn tháng + trạng thái */
+.pay2-top {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.pay2-month {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--pay-line);
+  border-radius: 12px;
+  background: var(--db-card, #fff);
+}
+
+.pay2-month strong {
+  min-width: 140px;
+  font-size: 1rem;
+  text-align: center;
+}
+
+.pay2-icon-btn {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  font-size: 1.3rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.pay2-icon-btn:hover:not(:disabled) {
+  background: var(--db-field, #f6f6f3);
+}
+
+.pay2-icon-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.pay2-top-action {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pay2-top-action svg {
+  width: 15px;
+  height: 15px;
+}
+
+/* Tiến trình */
+.pay2-steps {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pay2-steps li {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--pay-line);
+  border-radius: 12px;
+  background: var(--db-card, #fff);
+  color: var(--db-muted, #6b6b65);
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+
+.pay2-step-dot {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  flex: none;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--db-field, #f6f6f3);
+  font-size: 0.78rem;
+}
+
+.pay2-steps li.is-done {
+  color: var(--pay-green);
+}
+
+.pay2-steps li.is-done .pay2-step-dot {
+  background: var(--pay-green-bg);
+  color: var(--pay-green);
+}
+
+.pay2-steps li.is-current {
+  border-color: var(--pay-gold);
+  color: var(--db-ink, #171714);
+}
+
+.pay2-steps li.is-current .pay2-step-dot {
+  background: var(--pay-gold);
+  color: #171714;
+}
+
+/* Ô chính */
+.pay2-hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+  padding: 20px 22px;
+  border: 1px solid var(--pay-line);
+  border-left: 4px solid var(--pay-gold);
+  border-radius: 16px;
+  background: var(--db-card, #fff);
+  box-shadow: var(--db-shadow, 0 6px 20px rgb(0 0 0 / 5%));
+}
+
+.pay2-hero-main {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.pay2-hero-label {
+  color: var(--db-muted, #6b6b65);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.pay2-hero-amount {
+  font-size: 2rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.pay2-hero-amount.is-paid {
+  font-size: 1.5rem;
+  color: var(--pay-green);
+}
+
+.pay2-hero-amount.is-late {
+  color: var(--pay-red);
+}
+
+.pay2-hero-title {
+  font-size: 1.2rem;
+  font-weight: 750;
+}
+
+.pay2-hero-sub {
+  color: var(--db-muted, #6b6b65);
+  font-size: 0.88rem;
+}
+
+.pay2-hero-btn {
+  min-width: 150px;
+  min-height: 44px;
+  font-size: 0.95rem;
+}
+
+/* Hai cột */
+.pay2-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  gap: 14px;
+  align-items: start;
+}
+
+.pay2-card {
+  padding: 16px 18px;
+}
+
+.pay2-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.pay2-card-head h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.pay2-card-head p {
+  margin: 2px 0 0;
+  color: var(--db-muted, #6b6b65);
+  font-size: 0.85rem;
+}
+
+.pay2-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.pay2-card-actions .pay-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.pay2-card-actions svg {
+  width: 14px;
+  height: 14px;
+}
+
+.pay2-empty {
+  margin: 8px 0;
+  color: var(--db-muted, #6b6b65);
+  font-size: 0.9rem;
+}
+
+.pay2-fee-list,
+.pay2-members {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pay2-fee-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 2px;
+  border-bottom: 1px dashed var(--pay-line);
+}
+
+.pay2-fee-list li:last-child {
+  border-bottom: 0;
+}
+
+.pay2-fee-name {
+  display: grid;
+  gap: 3px;
+  font-weight: 600;
+}
+
+.pay2-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.pay2-tag {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--db-field, #f6f6f3);
+  color: var(--db-muted, #6b6b65);
+  font-size: 0.72rem;
+  font-style: normal;
+  font-weight: 500;
+}
+
+.pay2-tag--var {
+  background: rgb(229 182 0 / 14%);
+  color: var(--pay-gold-ink);
+}
+
+.pay2-fee-amount {
+  font-weight: 700;
+  white-space: nowrap;
+  text-align: right;
+}
+
+.pay2-fee-amount small {
+  display: block;
+  color: var(--db-muted, #6b6b65);
+  font-weight: 500;
+}
+
+.pay2-missing {
+  color: var(--pay-gold-ink);
+  font-style: normal;
+  font-weight: 600;
+}
+
+.pay2-card-foot {
+  margin: 10px 0 0;
+  color: var(--db-muted, #6b6b65);
+  font-size: 0.8rem;
+}
+
+.pay2-progress {
+  height: 8px;
+  margin: 0 0 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--db-field, #f6f6f3);
+}
+
+.pay2-progress i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--pay-green);
+}
+
+.pay2-members li {
+  border-bottom: 1px solid var(--pay-line);
+}
+
+.pay2-members li:last-child {
+  border-bottom: 0;
+}
+
+.pay2-members summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 2px;
+  list-style: none;
+  cursor: pointer;
+}
+
+.pay2-members summary::-webkit-details-marker {
+  display: none;
+}
+
+.pay2-member-main {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 2px;
+}
+
+.pay2-member-main small {
+  color: var(--db-muted, #6b6b65);
+  font-size: 0.8rem;
+}
+
+.pay2-due {
+  color: var(--pay-gold-ink);
+}
+
+.pay2-member-detail {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 12px 40px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--db-field, #f6f6f3);
+  font-size: 0.85rem;
+}
+
+.pay2-member-detail div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.pay2-member-detail div > span:last-child {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+
+/* Phần phụ thu gọn */
+.pay2-more {
+  padding: 0 18px;
+}
+
+.pay2-more > summary {
+  padding: 14px 0;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.pay2-more[open] > summary {
+  border-bottom: 1px dashed var(--pay-line);
+  margin-bottom: 10px;
+}
+
+.pay2-more[open] {
+  padding-bottom: 14px;
+}
+
+/* Điện thoại */
+@media (max-width: 860px) {
+  .pay2-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 560px) {
+  .pay2-steps {
+    gap: 4px;
+  }
+
+  .pay2-steps li {
+    flex-direction: column;
+    gap: 4px;
+    padding: 8px 4px;
+    font-size: 0.72rem;
+    text-align: center;
+  }
+
+  .pay2-top-action {
+    margin-left: 0;
+    width: 100%;
+    justify-content: center;
+  }
+
+  .pay2-month {
+    flex: 1;
+    justify-content: space-between;
+  }
+
+  .pay2-hero {
+    padding: 16px;
+  }
+
+  .pay2-hero-amount {
+    font-size: 1.7rem;
+  }
+
+  .pay2-hero-btn {
+    width: 100%;
+  }
+
+  .pay2-member-detail {
+    margin-left: 0;
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  .pay-button--primary {
+    background: var(--pay-gold);
+    color: #171714 !important;
+  }
+
+  .pay-button--primary:hover:not(:disabled) {
+    background: #e0b52a;
+  }
+
+  .pay2-steps li.is-done .pay2-step-dot {
+    background: #1a3026;
+    color: #6ac395;
+  }
+
+  .pay2-steps li.is-done {
+    color: #6ac395;
+  }
+
+  .pay2-tag--var,
+  .pay2-missing,
+  .pay2-due {
+    color: #eed269;
+  }
+
+  .pay2-progress i {
+    background: #4caf7d;
+  }
+
+  .pay2-hero-amount.is-paid {
+    color: #6ac395;
+  }
+
+  .pay2-hero-amount.is-late {
+    color: #e08a80;
+  }
+}
+
+/* ===== Khung sửa khoản đóng ===== */
+.ie {
+  gap: 14px;
+  margin: 4px 0 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.ie-scan {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  border: 1.5px dashed color-mix(in srgb, var(--pay-gold) 60%, transparent);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--pay-gold) 7%, transparent);
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.ie-scan:hover {
+  border-color: var(--pay-gold);
+  background: color-mix(in srgb, var(--pay-gold) 12%, transparent);
+}
+
+.ie-scan.is-busy {
+  cursor: progress;
+  opacity: 0.75;
+}
+
+.ie-scan-icon {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  flex: none;
+  place-items: center;
+  border-radius: 12px;
+  background: var(--pay-gold);
+  color: #171714;
+}
+
+.ie-scan-icon svg {
+  width: 20px;
+  height: 20px;
+}
+
+.ie-scan-thumb {
+  width: 42px;
+  height: 54px;
+  flex: none;
+  border-radius: 8px;
+  object-fit: cover;
+  border: 1px solid var(--pay-line);
+}
+
+.ie-scan-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.ie-scan-text strong {
+  font-size: 0.95rem;
+}
+
+.ie-scan-text small {
+  color: var(--db-muted, #6b6b65);
+  font-size: 0.8rem;
+  line-height: 1.4;
+}
+
+.ie-list {
+  display: grid;
+  border: 1px solid var(--pay-line);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.ie-empty {
+  margin: 0;
+  padding: 18px;
+  color: var(--db-muted, #6b6b65);
+  font-size: 0.86rem;
+  text-align: center;
+}
+
+.ie-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 150px auto 32px;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px 8px 14px;
+}
+
+.ie-row + .ie-row {
+  border-top: 1px solid var(--pay-line);
+}
+
+.ie-row.is-blank {
+  background: color-mix(in srgb, var(--pay-gold) 6%, transparent);
+}
+
+.ie-name {
+  min-width: 0;
+  padding: 6px 0;
+  border: 0;
+  border-bottom: 1px solid transparent;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  outline: none;
+}
+
+.ie-name:focus {
+  border-bottom-color: var(--pay-gold);
+}
+
+.ie-amount {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 10px;
+  border: 1px solid var(--pay-line);
+  border-radius: 10px;
+  background: var(--db-field, #f6f6f3);
+}
+
+.ie-amount:focus-within {
+  border-color: var(--pay-gold);
+}
+
+.ie-amount input {
+  width: 100%;
+  min-width: 0;
+  padding: 8px 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  outline: none;
+}
+
+.ie-amount span {
+  color: var(--db-muted, #6b6b65);
+  font-size: 0.85rem;
+}
+
+.ie-row.is-blank .ie-amount {
+  border-color: var(--pay-gold);
+}
+
+.ie-tags {
+  display: flex;
+  gap: 6px;
+}
+
+.ie-tag {
+  padding: 5px 10px;
+  border: 1px solid var(--pay-line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--db-muted, #6b6b65);
+  font: inherit;
+  font-size: 0.76rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.ie-tag:hover {
+  border-color: var(--db-muted, #6b6b65);
+}
+
+.ie-tag.is-on {
+  border-color: var(--pay-gold);
+  background: color-mix(in srgb, var(--pay-gold) 18%, transparent);
+  color: var(--db-ink, #171714);
+}
+
+.ie-remove {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--db-muted, #6b6b65);
+  cursor: pointer;
+}
+
+.ie-remove svg {
+  width: 16px;
+  height: 16px;
+}
+
+.ie-remove:hover {
+  background: var(--pay-red-bg);
+  color: var(--pay-red);
+}
+
+.ie-quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ie-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 12px;
+  border: 1px dashed var(--pay-line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--db-muted, #6b6b65);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ie-chip svg {
+  width: 14px;
+  height: 14px;
+}
+
+.ie-chip:hover {
+  border-color: var(--pay-gold);
+  color: var(--db-ink, #171714);
+}
+
+.ie-total {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--db-field, #f6f6f3);
+}
+
+.ie-total span {
+  color: var(--db-muted, #6b6b65);
+  font-size: 0.88rem;
+}
+
+.ie-total strong {
+  font-size: 1.25rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.ie-hint {
+  margin: -4px 0 0;
+  color: var(--db-muted, #6b6b65);
+  font-size: 0.78rem;
+  line-height: 1.5;
+}
+
+.ie-list {
+  container-type: inline-size;
+}
+
+/* Khung hẹp (cột bên cạnh, điện thoại): tên + nút xóa ở trên, số tiền + nhãn ở dưới */
+@container (max-width: 560px) {
+  .ie-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px 8px;
+    padding: 10px 8px 12px 12px;
+  }
+
+  .ie-name {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .ie-remove {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: end;
+  }
+
+  .ie-amount {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  .ie-tags {
+    grid-column: 2;
+    grid-row: 2;
+  }
+}
+
+@container (max-width: 340px) {
+  .ie-amount,
+  .ie-tags {
+    grid-column: 1 / -1;
+  }
+
+  .ie-tags {
+    grid-row: 3;
+  }
+}
+
+
+@media (prefers-color-scheme: dark) {
+  .ie-tag.is-on,
+  .ie-chip:hover {
+    color: #f3f3ef;
+  }
+
+  .ie-remove:hover {
+    background: #3a2220;
+    color: #e08a80;
+  }
+}
+
+/* ===== Ô chính: nhiều nút ===== */
+.pay2-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* ===== Trả chủ nhà ===== */
+.pay2-landlord {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+}
+
+.pay2-landlord-icon {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  place-items: center;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--pay-gold) 16%, transparent);
+  color: var(--pay-gold-ink);
+}
+
+.pay2-landlord-icon svg {
+  width: 20px;
+  height: 20px;
+}
+
+.pay2-landlord.is-done .pay2-landlord-icon {
+  background: var(--pay-green-bg);
+  color: var(--pay-green);
+}
+
+.pay2-landlord-main {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+}
+
+.pay2-landlord-main small,
+.pay2-living-head small,
+.pay2-round-main small {
+  color: var(--db-muted, #6b6b65);
+  font-size: 0.8rem;
+  line-height: 1.4;
+}
+
+.pay2-landlord.is-done strong {
+  color: var(--pay-green);
+}
+
+/* ===== Quỹ sinh hoạt ===== */
+.pay2-living {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+}
+
+.pay2-living.is-low {
+  border-color: color-mix(in srgb, var(--pay-gold) 70%, transparent);
+  background: color-mix(in srgb, var(--pay-gold) 6%, var(--db-card, #fff));
+}
+
+.pay2-living-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.pay2-living-head > div:first-child {
+  display: grid;
+  gap: 2px;
+}
+
+.pay2-living-amount {
+  font-size: 1.6rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+.pay2-living.is-low .pay2-living-amount {
+  color: var(--pay-gold-ink);
+}
+
+.pay2-living-actions {
+  display: grid;
+  justify-items: end;
+  gap: 6px;
+}
+
+.pay2-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--db-muted, #6b6b65);
+  font: inherit;
+  font-size: 0.78rem;
+  text-decoration: underline dotted;
+  cursor: pointer;
+}
+
+.pay2-rounds {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--pay-line);
+  border-radius: 12px;
+  list-style: none;
+}
+
+.pay2-rounds li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 8px 10px 14px;
+}
+
+.pay2-rounds li + li {
+  border-top: 1px solid var(--pay-line);
+}
+
+.pay2-round-main {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+}
+
+.pay2-round-main strong {
+  font-size: 0.9rem;
+}
+
+/* ===== Hộp thoại gọi góp / trả chủ nhà ===== */
+.pay2-dialog {
+  display: grid;
+  gap: 10px;
+}
+
+.pay2-dialog-label {
+  margin-top: 4px;
+  font-size: 0.84rem;
+  font-weight: 700;
+}
+
+.pay2-dialog-label span {
+  color: var(--db-muted, #6b6b65);
+  font-weight: 500;
+}
+
+.pay2-dialog-input {
+  padding: 10px 12px;
+  border: 1px solid var(--pay-line);
+  border-radius: 10px;
+  background: var(--db-field, #f6f6f3);
+  color: inherit;
+  font: inherit;
+  outline: none;
+}
+
+.pay2-dialog-input:focus {
+  border-color: var(--pay-gold);
+}
+
+.pay2-dialog-hint {
+  color: var(--pay-gold-ink);
+  font-size: 0.78rem;
+}
+
+.pay2-money input {
+  padding: 10px 0;
+  font-size: 1.15rem;
+}
+
+/* Khung ô số tiền đã đổi màu khi đang nhập: bỏ viền focus thứ hai của ô bên trong */
+.ie-amount input:focus-visible {
+  outline: none;
+}
+
+.pay2-choices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.pay2-choices--two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+/* Thủ quỹ: tóm tắt việc đang chờ xử lý (đứng đầu trang) */
+.pay2-tasks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  padding: 12px 16px;
+  border: 1px solid color-mix(in srgb, var(--pay-gold) 55%, transparent);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--pay-gold) 10%, transparent);
+}
+
+.pay2-tasks strong {
+  font-size: 14px;
+}
+
+.pay2-tasks span {
+  color: var(--db-muted, #6b6b65);
+  font-size: 13px;
+}
+
+.pay2-choice {
+  display: grid;
+  gap: 2px;
+  padding: 10px;
+  border: 1px solid var(--pay-line);
+  border-radius: 12px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pay2-choice strong {
+  font-size: 0.86rem;
+}
+
+.pay2-choice small {
+  color: var(--db-muted, #6b6b65);
+  font-size: 0.72rem;
+  line-height: 1.3;
+}
+
+.pay2-choice.is-on {
+  border-color: var(--pay-gold);
+  background: color-mix(in srgb, var(--pay-gold) 14%, transparent);
+}
+
+@media (max-width: 560px) {
+  .pay2-landlord {
+    flex-wrap: wrap;
+  }
+
+  .pay2-landlord > .pay-button {
+    width: 100%;
+  }
+
+  .pay2-living-actions {
+    width: 100%;
+    justify-items: stretch;
+  }
+
+  .pay2-choices {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .pay2-hero-actions {
+    width: 100%;
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  .pay2-landlord-icon,
+  .pay2-living.is-low .pay2-living-amount,
+  .pay2-dialog-hint {
+    color: var(--pay-gold);
+  }
+
+  .pay2-living.is-low {
+    background: color-mix(in srgb, var(--pay-gold) 7%, transparent);
+  }
+
+  .pay2-landlord.is-done .pay2-landlord-icon {
+    background: #1a3026;
+    color: #6ac395;
+  }
+
+  .pay2-landlord.is-done strong {
+    color: #6ac395;
+  }
+}
