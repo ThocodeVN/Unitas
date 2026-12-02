@@ -151,26 +151,24 @@ export async function getFundHistory(req, res) {
   const txs = await Transaction.find({
     room: room._id,
     createdAt: { $gte: startOf(columns[0].start) },
+    voidedAt: null,
   })
     .select("type amount source createdAt")
     .lean();
 
-  const cashNow = room.cashBalance ?? 0;
-  const accountNow = accountOf(room);
+  const balanceNow = accountOf(room);
 
+  // Một quỹ: số dư cuối mỗi cột (cash luôn 0, account = balance để giao diện cũ vẫn đọc được)
   const points = columns.map((col) => {
     const end = endOf(col.end);
-    let cash = cashNow;
-    let account = accountNow;
+    let balance = balanceNow;
     if (end < now) {
       for (const t of txs) {
         if (t.createdAt <= end) continue;
-        const signed = t.type === "IN" ? t.amount : -t.amount;
-        if (t.source === "CASH") cash -= signed;
-        else account -= signed;
+        balance -= t.type === "IN" ? t.amount : -t.amount;
       }
     }
-    return { label: col.label, cash, account };
+    return { label: col.label, balance, cash: 0, account: balance };
   });
 
   return res.json({ scale, periods, period: { id, label, points } });

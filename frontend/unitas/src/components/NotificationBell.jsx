@@ -5,6 +5,7 @@ import {
   listNotifications,
   markAllRead,
   markRead,
+  saveNotificationSettings,
 } from "../services/notificationApi";
 import Avatar from "./Avatar";
 import Icon from "./Icon";
@@ -77,6 +78,7 @@ export default function NotificationBell() {
   const [tab, setTab] = useState("all"); // "all" | "unread"
   const [error, setError] = useState("");
   const [ring, setRing] = useState(0); // đổi key để chuông lắc khi có tin mới
+  const [showActivity, setShowActivity] = useState(true); // hiện hoạt động thường ngày của người khác
   const lastUnread = useRef(0);
   const ref = useRef(null);
   const close = useCallback(() => setOpen(false), []);
@@ -88,6 +90,7 @@ export default function NotificationBell() {
         .then((data) => {
           setItems(data.notifications);
           setUnread(data.unread);
+          if (typeof data.showRoomActivity === "boolean") setShowActivity(data.showRoomActivity);
           if (data.unread > lastUnread.current) setRing((n) => n + 1);
           lastUnread.current = data.unread;
           setError("");
@@ -145,7 +148,19 @@ export default function NotificationBell() {
     }
   };
 
-  const shown = (items || []).filter((n) => tab === "all" || !n.read);
+  // Tab "Cần chú ý": tin gửi riêng cho mình (không phải hoạt động thường ngày của người khác)
+  const shown = (items || []).filter((n) => (tab === "all" ? true : tab === "mine" ? !n.quiet && !n.own : !n.read));
+
+  const toggleActivity = async () => {
+    const next = !showActivity;
+    setShowActivity(next);
+    try {
+      await saveNotificationSettings(next);
+      refresh();
+    } catch (err) {
+      setError(err.message);
+    }
+  };
 
   return (
     <div className="db-pw" ref={ref}>
@@ -186,6 +201,7 @@ export default function NotificationBell() {
         <div className="nb-tabs" role="tablist">
           {[
             ["all", "Tất cả"],
+            ["mine", "Cần chú ý"],
             ["unread", "Chưa đọc"],
           ].map(([key, label]) => (
             <button
@@ -213,7 +229,9 @@ export default function NotificationBell() {
               </span>
               {tab === "unread"
                 ? "Bạn đã đọc hết thông báo."
-                : "Chưa có hoạt động nào. Mọi thay đổi trong phòng sẽ hiện ở đây."}
+                : tab === "mine"
+                  ? "Không có việc gì cần bạn chú ý."
+                  : "Chưa có hoạt động nào. Mọi thay đổi trong phòng sẽ hiện ở đây."}
             </div>
           ) : (
             groupByDay(shown).map((group) => (
@@ -228,6 +246,13 @@ export default function NotificationBell() {
             ))
           )}
         </div>
+        <label className="nb-setting">
+          <input type="checkbox" checked={showActivity} onChange={toggleActivity} />
+          <span>
+            Hiện hoạt động của người khác
+            <small>Khoản chi, xác nhận đóng tiền, việc trực đã xong… (không làm tăng số trên chuông)</small>
+          </span>
+        </label>
       </section>
     </div>
   );

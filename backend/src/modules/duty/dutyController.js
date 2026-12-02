@@ -303,6 +303,11 @@ export async function updateDuty(req, res) {
   }
 
   const reassigned = duty.isModified("assignee");
+  // Đổi người / ngày / giờ thì nhắc lại theo lịch mới
+  if (reassigned || duty.isModified("date") || duty.isModified("from") || duty.isModified("to")) {
+    duty.remindedAt = null;
+    duty.lateRemindedAt = null;
+  }
   await duty.save();
   const full = await populateAssignee(Duty.findById(duty._id));
   await notify({
@@ -359,6 +364,7 @@ export async function updateDutyStatus(req, res) {
     const what = `"${duty.title}" ngày ${dm(duty.date)}`;
     await notifyRoom(user.roomJoined, {
       type: "DUTY",
+      quiet: true, // hoạt động thường ngày: ghi vào chuông nhưng không tăng số chưa đọc
       message: mine
         ? `${user.fullName} ${done ? "đã làm xong" : "bỏ đánh dấu xong"} ${what}`
         : `${user.fullName} ${done ? "đã đánh dấu xong" : "bỏ đánh dấu xong"} ${what} của ${owner}`,
@@ -399,6 +405,58 @@ export async function deleteDuty(req, res) {
     self: `Bạn đã xóa việc "${removed.title}" ngày ${dm(removed.date)}`,
   });
   return res.json({ message: "Đã xóa công việc" });
+}
+
+// ======================================================================
+//  Nhắc lịch trực tự động (gọi định kỳ từ server.js, khoảng 30 phút một lần)
+// ======================================================================
+// "HH:mm" hiện tại theo giờ Việt Nam
+const nowVN = () =>
+  new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date());
+const toMin = (hhmm) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
+const REMIND_BEFORE = 60; // nhắc trước giờ bắt đầu 60 phút
+const MORNING = "07:00"; // việc "trong ngày": nhắc từ 7 giờ sáng
+const LATE_ANY = "21:30"; // việc "trong ngày": quá giờ này chưa xong thì nhắc
+
+// Mỗi lượt chỉ nhắc 1 lần trước giờ và 1 lần nếu hết giờ chưa đánh dấu xong.
+// Chỉ gửi cho người được giao (không làm phiền cả phòng).
+export async function sendDutyReminders() {
+  const today = todayVN();
+  const now = toMin(nowVN());
+  const list = await Duty.find({ date: today, status: "TODO", $or: [{ remindedAt: null }, { lateRemindedAt: null }] });
+
+  for (const d of list) {
+    const ranged = Boolean(d.from && d.to);
+    const start = ranged ? toMin(d.from) : toMin(MORNING);
+    const end = ranged ? toMin(d.to) : toMin(LATE_ANY);
+
+    // Trước giờ (hoặc buổi sáng với việc "trong ngày")
+    if (!d.remindedAt && now >= start - (ranged ? REMIND_BEFORE : 0) && now < end) {
+      const claimed = await Duty.findOneAndUpdate({ _id: d._id, remindedAt: null, status: "TODO" }, { $set: { remindedAt: new Date() } });
+      if (claimed) {
+        await notify({
+          users: [d.assignee],
+          room: d.room,
+          type: "DUTY",
+          message: ranged ? `Nhắc: ${d.from}–${d.to} hôm nay tới lượt bạn "${d.title}"` : `Nhắc: hôm nay tới lượt bạn "${d.title}"`,
+          link: "/viec-phong",
+        });
+      }
+    }
+    // Hết giờ mà chưa đánh dấu xong
+    if (!d.lateRemindedAt && now >= end) {
+      const claimed = await Duty.findOneAndUpdate({ _id: d._id, lateRemindedAt: null, status: "TODO" }, { $set: { lateRemindedAt: new Date(), remindedAt: d.remindedAt || new Date() } });
+      if (claimed) {
+        await notify({
+          users: [d.assignee],
+          room: d.room,
+          type: "DUTY",
+          message: `Bạn chưa đánh dấu xong "${d.title}" hôm nay. Làm rồi thì vào Việc phòng tick xong nhé`,
+          link: "/viec-phong",
+        });
+      }
+    }
+  }
 }
 
 // Việc trực hôm nay cho Dashboard: [{ id, assignee, title, time, status }]

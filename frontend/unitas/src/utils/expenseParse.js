@@ -1,14 +1,17 @@
 // Tách món + giá tiền từ câu nói / chữ trên hóa đơn và tự phân loại danh mục.
 // Chạy hoàn toàn trên trình duyệt, không cần máy chủ.
 
+// Điện nước, internet đã nằm trong "Tiền nhà" (trả chủ trọ ở trang Thanh toán). "Khác" luôn ở cuối.
 export const CATEGORIES = [
   "Ăn uống",
   "Đồ dùng chung",
-  "Điện nước",
-  "Internet",
   "Sửa chữa",
+  "Tiền nhà",
   "Khác",
 ];
+
+// Đưa "Khác" xuống cuối danh sách tên danh mục
+export const otherLast = (list) => [...list.filter((c) => c !== "Khác"), ...(list.includes("Khác") ? ["Khác"] : [])];
 
 // Bỏ dấu tiếng Việt: "Thịt bò" -> "thit bo"
 export const plain = (s) =>
@@ -29,14 +32,10 @@ const words = (list, flags = "giu") =>
 // accent: so với chữ CÓ dấu (câu nói); plain: so với chữ KHÔNG dấu (hóa đơn in không dấu)
 const RULES = [
   {
-    category: "Điện nước",
-    accent: ["điện", "tiền nước", "nước máy", "hóa đơn nước", "bình nước", "nước bình", "gas", "bình gas"],
-    plain: ["tien dien", "dien nuoc", "hoa don dien", "tien nuoc", "nuoc may", "evn", "binh nuoc", "binh gas", "gas"],
-  },
-  {
-    category: "Internet",
-    accent: ["internet", "wifi", "wi-fi", "cước mạng", "tiền mạng", "mạng", "cáp quang", "4g", "5g", "thẻ cào", "nạp điện thoại"],
-    plain: ["internet", "wifi", "cuoc mang", "tien mang", "cap quang", "the cao"],
+    // Bình nước uống, gas nấu ăn: mua chung trong tháng (điện, nước, mạng thì đã nằm trong tiền nhà)
+    category: "Đồ dùng chung",
+    accent: ["bình nước", "nước bình", "gas", "bình gas"],
+    plain: ["binh nuoc", "binh gas", "gas"],
   },
   {
     category: "Sửa chữa",
@@ -45,13 +44,13 @@ const RULES = [
   },
   {
     category: "Đồ dùng chung",
-    accent: ["giấy vệ sinh", "khăn giấy", "nước rửa chén", "rửa chén", "xà phòng", "xà bông", "bột giặt", "nước giặt", "nước xả", "dầu gội", "sữa tắm", "kem đánh răng", "bàn chải", "túi rác", "chén", "bát", "đũa", "nồi", "chảo", "chổi", "cây lau", "nước lau", "lau sàn", "màng bọc", "giấy bạc", "khẩu trang", "miếng rửa", "thảm", "móc áo"],
-    plain: ["giay ve sinh", "khan giay", "nuoc rua chen", "rua chen", "xa phong", "xa bong", "bot giat", "nuoc giat", "nuoc xa", "dau goi", "sua tam", "kem danh rang", "ban chai", "tui rac", "cay lau", "nuoc lau", "lau san", "mang boc", "giay bac", "khau trang", "mieng rua", "moc ao"],
+    accent: ["giấy vệ sinh", "băng vệ sinh", "bvs", "tã", "bỉm", "nước giặt", "dầu xả", "nước lau sàn", "khăn giấy", "nước rửa chén", "rửa chén", "xà phòng", "xà bông", "bột giặt", "nước giặt", "nước xả", "dầu gội", "sữa tắm", "kem đánh răng", "bàn chải", "túi rác", "chén", "bát", "đũa", "nồi", "chảo", "chổi", "cây lau", "nước lau", "lau sàn", "màng bọc", "giấy bạc", "khẩu trang", "miếng rửa", "thảm", "móc áo"],
+    plain: ["giay ve sinh", "bang ve sinh", "bvs", "bim", "khan giay", "nuoc rua chen", "rua chen", "xa phong", "xa bong", "bot giat", "nuoc giat", "nuoc xa", "dau goi", "sua tam", "kem danh rang", "ban chai", "tui rac", "cay lau", "nuoc lau", "lau san", "mang boc", "giay bac", "khau trang", "mieng rua", "moc ao"],
   },
   {
     category: "Ăn uống",
-    accent: ["rau", "thịt", "cá", "tôm", "mực", "trứng", "gạo", "mì", "miến", "bún", "phở", "bánh", "sữa", "nước mắm", "nước tương", "dầu ăn", "muối", "đường", "bột ngọt", "hạt nêm", "tiêu", "tỏi", "hành", "ớt", "cà chua", "khoai", "đậu", "trái cây", "chuối", "táo", "cam", "xoài", "dưa", "nước ngọt", "bia", "cà phê", "trà", "cơm", "đồ ăn", "lẩu", "gà", "vịt", "heo", "bò", "xúc xích", "chợ", "nước suối", "kem", "kẹo", "snack", "cải", "bí", "bắp", "nấm", "gia vị", "sốt"],
-    plain: ["rau", "thit", "ca", "tom", "muc", "trung", "gao", "mi", "mien", "bun", "pho", "banh", "sua", "nuoc mam", "nuoc tuong", "dau an", "muoi", "duong", "bot ngot", "hat nem", "tieu", "toi", "hanh", "ot", "ca chua", "khoai", "dau hu", "trai cay", "chuoi", "tao", "xoai", "dua", "nuoc ngot", "bia", "ca phe", "tra", "com", "ga", "vit", "heo", "bo", "xuc xich", "nuoc suoi", "keo", "snack", "cai", "bap", "nam", "gia vi", "sot"],
+    accent: ["rau", "chanh", "thịt", "cá", "tôm", "mực", "trứng", "gạo", "mì", "miến", "bún", "phở", "bánh", "sữa", "nước mắm", "nước tương", "dầu ăn", "muối", "đường", "bột ngọt", "hạt nêm", "tiêu", "tỏi", "hành", "ớt", "cà chua", "khoai", "đậu", "trái cây", "chuối", "táo", "cam", "xoài", "dưa", "nước ngọt", "bia", "cà phê", "trà", "cơm", "đồ ăn", "lẩu", "gà", "vịt", "heo", "bò", "xúc xích", "chợ", "nước suối", "kem", "kẹo", "snack", "cải", "bí", "bắp", "nấm", "gia vị", "sốt"],
+    plain: ["rau", "chanh", "thit", "ca", "tom", "muc", "trung", "gao", "mi", "mien", "bun", "pho", "banh", "sua", "nuoc mam", "nuoc tuong", "dau an", "muoi", "duong", "bot ngot", "hat nem", "tieu", "toi", "hanh", "ot", "ca chua", "khoai", "dau hu", "trai cay", "chuoi", "tao", "xoai", "dua", "nuoc ngot", "bia", "ca phe", "tra", "com", "ga", "vit", "heo", "bo", "xuc xich", "nuoc suoi", "keo", "snack", "cai", "bap", "nam", "gia vi", "sot"],
   },
 ];
 const ACCENT_RE = RULES.map((r) => [r.category, words(r.accent, "iu")]);
@@ -66,11 +65,12 @@ export function classify(name) {
 }
 
 // ---------- Tiền ----------
-const MONEY_UNITS = "triệu|trieu|tr|nghìn|nghin|ngàn|ngan|k|đồng|dong|vnđ|vnd|đ";
+const SMALL_UNITS = "nghìn|nghin|ngàn|ngan|k|đồng|dong|vnđ|vnd|đ";
 // Số + đơn vị tiền. Đơn vị không được dính chữ phía sau ("5kg" không phải 5k).
-// Nhóm 3: phần lẻ sau "triệu" ("1 triệu 2" = 1.200.000)
+// Nhóm 1: số · nhóm 2: "triệu" · nhóm 3: phần lẻ sau triệu ("1 triệu 2" = 1.200.000)
+// · nhóm 4: đơn vị nhỏ (nghìn, k, đồng...). Phần lẻ CHỈ đi sau "triệu", để "85 nghìn 2 hộp" không bị nuốt số 2.
 const MONEY_RE = new RegExp(
-  `${B}(\\d+(?:[.,]\\d+)*)\\s*(?:(${MONEY_UNITS})(?!\\p{L})(?:\\s*(\\d{1,3})(?![\\d\\p{L}]))?)?(?![\\p{L}\\d])`,
+  `${B}(\\d+(?:[.,]\\d+)*)\\s*(?:(triệu|trieu|tr)(?!\\p{L})(?:\\s*(\\d{1,3})(?![\\d\\p{L}.,]))?|(${SMALL_UNITS})(?!\\p{L}))?(?![\\p{L}\\d])`,
   "giu",
 );
 
@@ -97,10 +97,10 @@ function moneyValue(numRaw, unit, tail) {
 // Cụm tiền đáng tin nhất trong một đoạn: ưu tiên cụm có đơn vị tiền, rồi tới số cuối cùng
 function findMoney(text) {
   const all = [...text.matchAll(MONEY_RE)].map((m) => ({
-    value: moneyValue(m[1], m[2], m[2] && /^(tr|trieu|triệu)$/i.test(m[2]) ? m[3] : null),
+    value: moneyValue(m[1], m[2] || m[4], m[2] ? m[3] : null),
     index: m.index,
-    length: m[2] && !/^(tr|trieu|triệu)$/i.test(m[2]) && m[3] ? m[0].length - m[3].length : m[0].length,
-    hasUnit: Boolean(m[2]),
+    length: m[0].length,
+    hasUnit: Boolean(m[2] || m[4]),
   }));
   const usable = all.filter((m) => m.value && m.value >= 500);
   if (!usable.length) return null;
@@ -108,14 +108,15 @@ function findMoney(text) {
 }
 
 // ---------- Câu nói ----------
-const UNITS = "kg|g|gam|lạng|lang|bó|bo|hộp|hop|chai|gói|goi|quả|qua|trái|trai|cái|cai|lon|túi|tui|thùng|thung|cuộn|cuon|lít|lit|vỉ|vi|cây|cay|bịch|bich|ký|ky|con|hũ|hu|lốc|loc";
+const UNITS = "kg|g|gam|lạng|lang|bó|bo|hộp|hop|chai|gói|goi|quả|qua|trái|trai|cái|cai|lon|túi|tui|thùng|thung|cuộn|cuon|lít|lit|vỉ|vi|cây|cay|bịch|bich|ký|ky|con|hũ|hu|lốc|loc|ly|cốc|coc|bình|binh";
 const WEIGHT_UNITS = /^(kg|g|gam|lạng|lang|ký|ky|lít|lit)$/i;
 // "2 hộp sữa" (đầu tên) hoặc "gạo 5kg" (cuối tên)
 const QTY_HEAD = new RegExp(`^(\\d+(?:[.,]\\d+)?)\\s*(${UNITS})(?!\\p{L})\\s*`, "iu");
 const QTY_TAIL = new RegExp(`\\s*(\\d+(?:[.,]\\d+)?)\\s*(${UNITS})(?!\\p{L})\\s*$`, "iu");
 
-const FILLER = words(["mua", "hết", "giá", "là", "cho", "thêm", "được", "rồi", "nữa", "tổng", "cộng", "khoảng"]);
-const SPLIT_RE = new RegExp(`\\s*(?:[,;]|${B}(?:và|với|thêm|rồi|xong)${E})\\s*`, "iu");
+// Từ đệm khi nói, bỏ khỏi tên món
+const FILLER = words(["mua", "hết", "giá", "là", "cho", "thêm", "được", "rồi", "nữa", "tổng", "cộng", "khoảng", "thì", "lại", "nhé", "nha", "ạ", "à", "ờ", "ừ", "nè", "đấy", "luôn", "còn"]);
+const SPLIT_RE = new RegExp(`\\s*(?:[,;]|\\.\\s|${B}(?:với lại|và|với|thêm|rồi|xong|còn)${E})\\s*`, "iu");
 const PAY_RE = words(["(?:bằng|trả|thanh toán)?\\s*(?:tiền mặt|chuyển khoản|tài khoản|ck|quét mã|momo|zalopay)"]);
 const DAY_RE = words(["hôm nay", "hôm qua", "hôm kia"]);
 const PLACE_RE = new RegExp(`${B}(?:ở|tại)\\s+([^,.;0-9]+?)(?=\\s+(?:mua|hết|bằng|hôm|trả)${E}|[,.;]|\\s*$)`, "iu");
@@ -139,10 +140,158 @@ export const newItem = (fields = {}) => ({
   ...fields,
 });
 
+// Tạo món sao cho SL × đơn giá đúng bằng thành tiền.
+// Không chia hết (3 chai 122.000 -> 40.666,67) thì để SL 1, ghi số lượng vào tên, để không lệch 1 đồng.
+function itemWithTotal(name, qty, unit, amount) {
+  if (qty > 0 && Number.isInteger(qty) && amount % qty === 0) {
+    return newItem({ name, qty, unit, price: amount / qty, category: classify(name) });
+  }
+  const label = qty && qty !== 1 ? `${name} (${qty}${unit ? ` ${unit}` : ""})` : name;
+  return newItem({ name: label, qty: 1, unit: "", price: Math.round(amount), category: classify(name) });
+}
+
+// ---------- Số đọc bằng chữ -> chữ số ----------
+// "hai mươi lăm nghìn" -> "25 nghìn", "một triệu hai" -> "1 triệu 2", "trăm rưỡi nghìn" -> "150 nghìn"
+// Chỉ đổi khi chắc là số (có mươi/trăm, hoặc đứng ngay trước đơn vị tiền / đơn vị đếm),
+// để không đổi nhầm "thịt ba chỉ", "năm nay"...
+const NUM_WORDS = {
+  không: 0, một: 1, mốt: 1, hai: 2, ba: 3, bốn: 4, tư: 4, năm: 5, lăm: 5,
+  sáu: 6, bảy: 7, bẩy: 7, tám: 8, chín: 9,
+};
+const NUM_PARTS = new Set(["mười", "mươi", "trăm", "linh", "lẻ", "rưỡi"]);
+const MONEY_WORDS = new Set(["nghìn", "ngàn", "triệu", "đồng", "k", "tr"]);
+const COUNT_WORDS = new Set(UNITS_LIST());
+function UNITS_LIST() {
+  return "kg|g|gam|lạng|bó|hộp|chai|gói|quả|trái|cái|lon|túi|thùng|cuộn|lít|vỉ|cây|bịch|ký|con|hũ|lốc|ly|cốc|bình|tờ|hộp".split("|");
+}
+
+function readNumberWords(words) {
+  let hundreds = 0;
+  let tens = 0;
+  let pending = null;
+  let sawTens = false;
+  for (const w of words) {
+    if (w in NUM_WORDS) {
+      // "hai lăm" (nói tắt của hai mươi lăm): chữ số thứ hai liền sau là hàng đơn vị
+      if (pending !== null && !sawTens) {
+        tens = pending;
+        sawTens = true;
+      }
+      pending = NUM_WORDS[w];
+    } else if (w === "trăm") {
+      hundreds = pending ?? 1;
+      pending = null;
+    } else if (w === "mươi") {
+      tens = pending ?? 1;
+      pending = null;
+      sawTens = true;
+    } else if (w === "mười") {
+      tens = 1;
+      sawTens = true;
+    } else if (w === "linh" || w === "lẻ") {
+      sawTens = true;
+    } else if (w === "rưỡi") {
+      tens = 5; // "trăm rưỡi" = 150
+      sawTens = true;
+    }
+  }
+  return hundreds * 100 + tens * 10 + (pending ?? 0);
+}
+
+export function spokenNumbersToDigits(text) {
+  const tokens = String(text).split(/(\s+)/);
+  const lower = tokens.map((t) => t.toLowerCase());
+  const isNum = (w) => w in NUM_WORDS || NUM_PARTS.has(w);
+  const out = [];
+  for (let i = 0; i < tokens.length; i++) {
+    if (!isNum(lower[i])) {
+      out.push(tokens[i]);
+      continue;
+    }
+    // Gom cả cụm số liền nhau
+    let j = i;
+    const words = [];
+    while (j < tokens.length && (isNum(lower[j]) || /^\s+$/.test(tokens[j]))) {
+      if (!/^\s+$/.test(tokens[j])) words.push(lower[j]);
+      j++;
+    }
+    while (j > i && /^\s+$/.test(tokens[j - 1])) j--; // trả lại khoảng trắng cuối
+    let k = j;
+    while (k < tokens.length && /^\s+$/.test(tokens[k])) k++;
+    const next = lower[k] || "";
+    let prev = out.length - 1;
+    while (prev >= 0 && /^\s+$/.test(out[prev])) prev--;
+    const before = (out[prev] || "").toLowerCase();
+
+    // "một triệu rưỡi" -> "1 triệu 5"
+    if (words.length === 1 && words[0] === "rưỡi" && (before === "triệu" || before === "tr")) {
+      out.push("5");
+      i = j - 1;
+      continue;
+    }
+    const sure =
+      words.some((w) => w === "mươi" || w === "mười" || w === "trăm") ||
+      MONEY_WORDS.has(next) ||
+      COUNT_WORDS.has(next) ||
+      before === "triệu" ||
+      before === "nghìn" ||
+      before === "ngàn";
+    if (!sure || words.every((w) => NUM_PARTS.has(w) && w !== "mười" && w !== "trăm")) {
+      out.push(tokens.slice(i, j).join(""));
+    } else {
+      out.push(String(readNumberWords(words)));
+    }
+    i = j - 1;
+  }
+  return out.join("");
+}
+
+// Câu nói thật thường không có dấu phẩy: "rau 15.000 thịt 85.000 trứng 32.000".
+// Tách một đoạn thành nhiều món theo từng số tiền "chắc chắn" (có đơn vị, hoặc >= 4 chữ số).
+function splitByMoney(segment) {
+  const strong = [...segment.matchAll(MONEY_RE)].filter((m) => {
+    const after = segment.slice(m.index + m[0].length).trim().split(/\s+/)[0]?.toLowerCase() || "";
+    if (COUNT_WORDS.has(after)) return false; // "2 hộp" là số lượng, không phải tiền
+    const digits = m[1].replace(/[.,]/g, "");
+    return Boolean(m[2] || m[4]) || digits.length >= 4;
+  });
+  if (strong.length < 2) return [segment];
+
+  // Câu bắt đầu bằng số tiền ("25 nghìn tiền rau 80 nghìn tiền thịt"): cắt TRƯỚC mỗi số tiền
+  const head = tidy(segment.slice(0, strong[0].index));
+  const cutBefore = !head;
+  const pieces = [];
+  let start = 0;
+  strong.forEach((m, idx) => {
+    if (cutBefore) {
+      if (idx > 0) {
+        pieces.push(segment.slice(start, m.index));
+        start = m.index;
+      }
+    } else {
+      const end = m.index + m[0].length;
+      pieces.push(segment.slice(start, end));
+      start = end;
+    }
+  });
+  pieces.push(segment.slice(start));
+  return pieces.map((p) => p.trim()).filter(Boolean);
+}
+
+// "Tiền rau" -> "Rau" (nhưng giữ "Tiền điện", "Tiền nước", "Tiền phòng"...)
+const KEEP_TIEN = /^tiền\s+(điện|nước|nhà|phòng|mạng|net|internet|wifi|gas|rác|ga)\b/iu;
+function cleanItemName(name) {
+  let n = name.replace(/^(nghìn|ngàn|đồng|đ)\s+/iu, "").replace(/\s+(nghìn|ngàn|đồng|đ)$/iu, "").trim();
+  if (/^tiền\s+/iu.test(n) && !KEEP_TIEN.test(n)) n = n.replace(/^tiền\s+/iu, "");
+  return n.trim();
+}
+
 // "đi chợ mua rau 25 nghìn, 2 hộp sữa 30k với thịt ba chỉ 85 nghìn bằng tiền mặt hôm qua"
+// "rau muống 15.000 thịt ba chỉ 85.000 trứng 32.000 trả tiền mặt"  (không dấu phẩy)
+// "hai mươi lăm nghìn tiền rau với tám mươi nghìn tiền thịt"        (số đọc bằng chữ)
 // -> { items, source, date, title, place }
 export function parseSpeech(sentence, today = new Date()) {
-  let text = String(sentence || "").trim();
+  let text = spokenNumbersToDigits(String(sentence || "").trim());
   const p = plain(text);
 
   let source = null;
@@ -165,7 +314,8 @@ export function parseSpeech(sentence, today = new Date()) {
 
   const items = [];
   let pendingName = "";
-  for (const seg of text.split(SPLIT_RE)) {
+  const segments = text.split(SPLIT_RE).flatMap((seg) => splitByMoney((seg || "").trim()));
+  for (const seg of segments) {
     const s = (seg || "").trim();
     if (!s) continue;
     const money = findMoney(s);
@@ -188,15 +338,13 @@ export function parseSpeech(sentence, today = new Date()) {
         unit = q[2].toLowerCase();
       }
     }
-    name = tidy(name);
+    name = cleanItemName(tidy(name));
     if (pendingName) {
       name = name ? `${pendingName} và ${name}` : pendingName;
       pendingName = "";
     }
     name = cap(name) || "Khoản chi";
-    items.push(
-      newItem({ name, qty, unit, price: Math.round(money.value / qty), category: classify(name) }),
-    );
+    items.push(itemWithTotal(name, qty, unit, money.value));
   }
 
   const title =
@@ -214,45 +362,166 @@ export function parseSpeech(sentence, today = new Date()) {
 }
 
 // ---------- Chữ trên hóa đơn (kết quả OCR) ----------
-// Mỗi dòng dạng "Tên món   SL x Đơn giá   Thành tiền" hoặc "Tên món ..... 25.000"
-const SKIP_LINE = /(tong|cong|thanh toan|tien mat|tien thua|thoi lai|vat|thue|hoa don|mst|hotline|dia chi|ngay|gio|thu ngan|cam on|so luong|don gia|thanh tien|ma hd|quay|ban:|dt:|sdt)/;
+// Hiểu được 2 kiểu hóa đơn:
+//  1 dòng:  "Rau muong   2 x 12.000   24.000"
+//  2 dòng:  "sữa chua ăn vnm dâu hộp 100g lốc 4"      <- tên
+//           "1  33.500  33.500"                       <- SL, đơn giá, thành tiền
+//           "3  61.000  40.667  122.000"              <- có giá gốc bị gạch (khuyến mãi)
+// Dòng có số nhưng không phải món (tổng, tiền khách đưa, ngày giờ, mã số thuế...)
+const SKIP_LINE = /(tong|cong|thanh toan|tien mat|chuyen khoan|tien khach|tien thua|tra lai|thoi lai|vat|thue|hoa don|mst|hotline|dia chi|ngay|gio|thu ngan|cam on|so luong|don gia|thanh tien|ma hd|quay|ban:|dt:|sdt|gia ban|quy khach|ban sao|hddt|www|http|phieu)/;
+// Dòng chỉ có chữ mà là tiêu đề / chân hóa đơn (không dùng "ngày" để khỏi bỏ nhầm "băng vệ sinh hằng ngày")
+const HEADER_LINE = /(^sl\b|\bsl\s|t\.? ?tien|hoa don|phieu|quy khach|cam on|hotline|dia chi|mst|thu ngan|so luong|don gia|thanh tien|gia ban|ban sao|hddt|hdt\b|www|http|\bcom\b|ten hang|mat hang)/;
 const PRICE_RE = /\d{1,3}(?:[.,]\d{3})+|\d{4,}/g;
+// Nhận ra chuỗi cửa hàng kể cả khi OCR viết sai ("bachhoaxarnh")
+const STORES = [
+  [/bach ?hoa ?x/, "Bách Hóa Xanh"],
+  [/win ?mart|vin ?mart/, "WinMart"],
+  [/co\.? ?op ?(mart|food|xtra)?/, "Co.op"],
+  [/lotte/, "Lotte Mart"],
+  [/big ?c\b|\bgo!/, "GO!"],
+  [/aeon/, "AEON"],
+  [/circle ?k/, "Circle K"],
+  [/family ?mart/, "FamilyMart"],
+  [/ministop/, "Ministop"],
+  [/7-? ?eleven/, "7-Eleven"],
+  [/guardian/, "Guardian"],
+  [/pharmacity/, "Pharmacity"],
+  [/kingfood/, "Kingfoodmart"],
+  [/mm mega/, "MM Mega Market"],
+  [/emart/, "Emart"],
+];
+const findStore = (lines) => {
+  for (const l of lines) {
+    const p = plain(l);
+    const hit = STORES.find(([re]) => re.test(p));
+    if (hit) return hit[1];
+  }
+  return "";
+};
+
+const letterCount = (s) => (s.match(/\p{L}/gu) || []).length;
+
+// Chữ OCR hay đọc dấu chấm hàng nghìn thành dấu cách ("33 500") hoặc dấu phẩy lẻ: chuẩn hóa lại.
+// Chỉ ghép khi cách nhau đúng MỘT dấu cách, để không dính số lượng ở cột khác ("1      33 500").
+function normalizeOcr(text) {
+  return String(text || "")
+    .replace(/(?<![\d.,])(\d{1,3}) (\d{3})(?![\d.,])/g, "$1.$2")
+    .replace(/(?<![\d.,])(\d{1,3}\.\d{3}) (\d{3})(?![\d.,])/g, "$1.$2")
+    .replace(/[|]/g, " ");
+}
+
+// Giá một dòng hàng tạp hóa không vượt quá mức này: số lớn hơn là mã hóa đơn / mã số thuế đọc nhầm
+const MAX_LINE_AMOUNT = 50_000_000;
+// Dòng tiêu đề bảng ("SL  Giá bán  T.Tiền"): các món nằm sau dòng này
+const TABLE_HEADER = /(\bsl\b.*(gia|tien))|(ten hang)|(mat hang)|(don gia.*thanh tien)/;
+// Dòng tổng: các món kết thúc ở đây, sau đó là tiền khách đưa, tiền thối, lời cảm ơn...
+const TOTAL_LINE = /(tong cong|tong tien|tong thanh toan|can thanh toan|phai thanh toan|khach phai tra|^tong\b)/;
 
 export function parseReceiptText(raw) {
-  const lines = String(raw || "").split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  let lines = normalizeOcr(raw).split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  // Chỉ đọc phần bảng món: từ sau dòng tiêu đề cột (nếu có) tới hết dòng tổng đầu tiên
+  const headerAt = lines.findIndex((l) => TABLE_HEADER.test(plain(l)));
+  const storeLines = lines;
+  // Cách trả tiền nằm sau dòng tổng ("Tiền mặt: 522.000", "Tiền chuyển khoản: ...") nên dò trên cả hóa đơn
+  const paidBy = (() => {
+    const payLines = storeLines.map(plain).filter((p) => /\d/.test(p));
+    if (payLines.some((p) => /(chuyen khoan|the ngan hang|\bqr\b|momo|zalopay|vnpay)/.test(p))) return "ACCOUNT";
+    if (payLines.some((p) => /tien mat|tien khach dua/.test(p))) return "CASH";
+    return null;
+  })();
+  if (headerAt >= 0) lines = lines.slice(headerAt + 1);
+  const totalAt = lines.findIndex((l) => TOTAL_LINE.test(plain(l)) && /\d/.test(l));
+  if (totalAt >= 0) lines = lines.slice(0, totalAt + 1);
   const items = [];
   let total = null;
   let discount = 0;
-  const store = lines[0] || "";
+  let source = null;
+  const hasLetters = (l) => letterCount(l.replace(PRICE_RE, " ").replace(/\d+(?:[.,]\d+)?/g, " ")) >= 3;
+  // Hóa đơn kiểu 2 dòng: có nhiều dòng chỉ toàn số (SL, đơn giá, thành tiền)
+  const twoLine = lines.filter((l) => !hasLetters(l) && [...l.matchAll(PRICE_RE)].length >= 2).length >= 2;
+  const store = findStore(storeLines) || (twoLine || headerAt >= 0 ? "" : lines[0] || "");
+  let pendingName = ""; // dòng chỉ có tên, chờ dòng số ngay sau
+  // Tên món mà không tìm thấy dòng giá (OCR đọc sót): vẫn đưa vào với giá 0 để người dùng điền
+  const flushPending = () => {
+    if (pendingName && letterCount(pendingName) >= 3) items.push(itemWithTotal(cap(pendingName), 1, "", 0));
+    pendingName = "";
+  };
 
-  for (const line of lines.slice(1)) {
-    const nums = [...line.matchAll(PRICE_RE)].map((m) => toNumber(m[0]));
-    const p = plain(line);
-    if (/tong cong|tong tien|tong thanh toan|can thanh toan|^tong\b/.test(p) && nums.length) {
+  for (const rawLine of lines) {
+    const p = plain(rawLine);
+    // Dòng có chuỗi số dài (mã hóa đơn, mã vạch, số tài khoản) không phải món
+    if (/\d{9,}/.test(rawLine) && !TOTAL_LINE.test(p)) {
+      pendingName = "";
+      continue;
+    }
+    const rawNums = [...rawLine.matchAll(PRICE_RE)]
+      .map((m) => toNumber(m[0]))
+      .filter((n) => n <= MAX_LINE_AMOUNT);
+    // Kiểu 2 dòng: giá chỉ nằm ở dòng số, nên số trên dòng tên ("gói 120gr" đọc thành "12007",
+    // "3.2kg" đọc thành "3.269") là một phần của tên, không phải giá.
+    // Riêng dòng tổng / giảm giá / tiền khách trả vẫn giữ số.
+    const keepNums = /(tong|thanh toan|giam gia|chiet khau|khuyen mai|voucher|tien mat|chuyen khoan|tien khach|tra lai)/.test(p);
+    const nameOnly = twoLine && hasLetters(rawLine) && !keepNums;
+    const line = rawLine;
+    const nums = nameOnly ? [] : rawNums;
+    if (/(tong cong|tong tien|tong thanh toan|can thanh toan|phai thanh toan|khach phai tra|^tong\b)/.test(p) && nums.length) {
       total = nums[nums.length - 1];
+      pendingName = "";
       continue;
     }
-    if (/giam gia|chiet khau|khuyen mai|voucher/.test(p) && nums.length) {
-      discount = nums[nums.length - 1];
+    if (/(giam gia|chiet khau|khuyen mai|voucher)/.test(p) && nums.length) {
+      discount += nums[nums.length - 1];
       continue;
     }
-    if (SKIP_LINE.test(p) || !nums.length) continue;
+    if (nums.length && /(chuyen khoan|the ngan hang|\bqr\b|momo|zalopay|vnpay)/.test(p)) source = "ACCOUNT";
+    else if (nums.length && /tien mat/.test(p) && !source) source = "CASH";
+    if (nums.length ? SKIP_LINE.test(p) : HEADER_LINE.test(p)) {
+      pendingName = "";
+      continue;
+    }
+
+    // Phần chữ của dòng sau khi bỏ hết các số
+    const textPart = line.replace(PRICE_RE, " ").replace(/\d+(?:[.,]\d+)?/g, " ").replace(/[x×*:._-]/gi, " ");
+    const hasName = letterCount(textPart) >= 3;
+
+    if (!nums.length) {
+      if (!hasName) continue;
+      // Đã có một tên đủ dài đang chờ mà lại gặp tên mới: tên trước bị sót dòng giá
+      if (pendingName && letterCount(pendingName) >= 12 && letterCount(line) >= 12) flushPending();
+      // Tên ngắn có thể bị xuống dòng: ghép tiếp
+      pendingName = pendingName ? pendingName + " " + rawLine : rawLine;
+      continue;
+    }
 
     const amount = nums[nums.length - 1];
-    const qtyMatch = line.match(/(\d+(?:[.,]\d+)?)\s*(?:x|×|\*)\s*\d/i);
-    const qty = qtyMatch ? toNumber(qtyMatch[1]) : 1;
-    const name = line
-      .replace(PRICE_RE, " ")
-      .replace(/(\d+(?:[.,]\d+)?)\s*(?:x|×|\*)/gi, " ")
-      .replace(/[.:_-]{2,}/g, " ")
-      .replace(/\s+/g, " ")
-      .trim();
-    if (!name || amount < 500) continue;
-    items.push(
-      newItem({ name: cap(name), qty, price: Math.round(amount / qty), category: classify(name) }),
-    );
+    let qty = 1;
+    let name;
+    if (!hasName && !pendingName && twoLine) {
+      // Dòng giá mà OCR đọc sót mất dòng tên: vẫn giữ số tiền để người dùng điền tên
+      pendingName = "Món chưa đọc được tên";
+    }
+    if (!hasName && pendingName) {
+      // Kiểu 2 dòng: số lượng là số nhỏ đứng đầu dòng số
+      // Ở vị trí số lượng, "2.516" / "0,416" là số lẻ (hàng cân), không phải 2516
+      const lead = line.match(/^\s*(\d{1,3}(?:[.,]\d+)?)\s+(?=\d)/);
+      const leadQty = lead ? Number(lead[1].replace(",", ".")) : 0;
+      if (leadQty > 0 && leadQty < 100) qty = leadQty;
+      name = pendingName;
+    } else {
+      const qtyMatch = line.match(/(\d+(?:[.,]\d+)?)\s*(?:x|×|\*)\s*\d/i);
+      if (qtyMatch) qty = toNumber(qtyMatch[1]);
+      name = line
+        .replace(PRICE_RE, " ")
+        .replace(/(\d+(?:[.,]\d+)?)\s*(?:x|×|\*)/gi, " ")
+        .replace(/[.:_-]{2,}/g, " ");
+    }
+    pendingName = "";
+    name = String(name).replace(/\s+/g, " ").trim();
+    if (!name || letterCount(name) < 2 || amount < 500) continue;
+    items.push(itemWithTotal(cap(name), qty, "", amount));
   }
-  return { store, items, total, discount };
+  flushPending();
+  return { store, items, total, discount, source: source || paidBy };
 }
 
 // Tổng tiền từng danh mục: [{ category, amount, count }] lớn trước
@@ -265,5 +534,5 @@ export function byCategory(items) {
     row.count += 1;
     map.set(it.category, row);
   }
-  return [...map.values()].sort((a, b) => b.amount - a.amount);
+  return [...map.values()].sort((a, b) => (a.category === "Khác") - (b.category === "Khác") || b.amount - a.amount);
 }

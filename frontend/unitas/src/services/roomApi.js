@@ -10,6 +10,7 @@ async function request(path, options = {}) {
   if (!res.ok) {
     const err = new Error(data.message || "Đã có lỗi xảy ra, vui lòng thử lại");
     err.status = res.status;
+    err.data = data; // VD { settlement, needsReason } khi chưa quyết toán xong
     throw err;
   }
   return data;
@@ -45,3 +46,16 @@ export const transferTreasurer = (roomId, userId) =>
   request(`/rooms/${roomId}/treasurer`, send("PATCH", { userId })).then(
     (d) => d.room,
   );
+
+// Thủ quỹ mời một thành viên ra khỏi phòng -> room
+// Chưa quyết toán xong thì máy chủ trả 409 kèm err.data.settlement;
+// thủ quỹ vẫn mời ra được nếu gửi { force: true, reason } (được báo cả phòng)
+export const removeMember = (roomId, userId, options = {}) =>
+  request(`/rooms/${roomId}/members/${userId}`, send("DELETE", options)).then((d) => d.room);
+
+// Thủ quỹ đổi tên phòng -> room
+export const renameRoom = (roomId, roomName) =>
+  request(`/rooms/${roomId}`, send("PATCH", { roomName })).then((d) => d.room);
+// Thủ quỹ đổi mã mời mới (mã cũ hết hiệu lực) -> room
+export const regenerateInviteCode = (roomId) =>
+  request(`/rooms/${roomId}/invite-code`, { method: "POST" }).then((d) => d.room);

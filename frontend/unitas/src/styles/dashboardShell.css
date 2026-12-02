@@ -894,3 +894,12 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Đang tải code của trang (tải theo nhu cầu) */
+.db-page-loading {
+  display: grid;
+  place-items: center;
+  min-height: 40vh;
+  color: var(--db-muted, #6b6b63);
+  font-size: 0.95rem;
+}

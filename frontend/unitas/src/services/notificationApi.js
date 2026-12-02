@@ -22,3 +22,12 @@ export const listNotifications = (limit = 20) =>
 export const markRead = (id) => request("PATCH", `/notifications/${id}/read`);
 
 export const markAllRead = () => request("POST", "/notifications/read-all");
+
+// Ẩn / hiện hoạt động thường ngày của người khác trong chuông -> { showRoomActivity }
+export const saveNotificationSettings = (showRoomActivity) =>
+  fetch(`${BASE_URL}/notifications/settings`, {
+    method: "PATCH",
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ showRoomActivity }),
+  }).then((r) => r.json());

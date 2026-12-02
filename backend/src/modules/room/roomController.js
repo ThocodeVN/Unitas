@@ -2,12 +2,16 @@ import crypto from "crypto";
 import mongoose from "mongoose";
 import Room from "./roomModel.js";
 import User from "../../models/User.js";
-import Contribution from "../finance/contributionModel.js";
+import { billSummary, livingView } from "../finance/billController.js";
+import Expense from "../finance/expenseModel.js";
+import Transaction from "../finance/transactionModel.js";
 import { monthSpent } from "../finance/expenseController.js";
 import { todayDuties, todayVN } from "../duty/dutyController.js";
 import Duty from "../duty/dutyModel.js";
 import { settlePendingAdjustments } from "../finance/adjustmentController.js";
 import Adjustment from "../finance/adjustmentModel.js";
+import Bill from "../finance/billModel.js";
+import { describeSettlement, memberSettlement } from "../finance/settlementController.js";
 import { notify, notifyRoom, notifyTreasurer } from "../notification/notify.js";
 
 const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // bỏ I, O, 0, 1 cho dễ đọc
@@ -140,59 +144,111 @@ export async function getDashboardSummary(req, res) {
     return res.status(404).json({ message: "Không tìm thấy phòng" });
   }
 
-  // Khoản đóng có hạn trong tháng này -> thanh tiến độ "đã thu"
-  const now = new Date();
-  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
-  const monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 1);
-  const contributions = await Contribution.find({ room: room._id }).populate(
-    "payments.user",
-    "fullName",
-  );
+  // "Đã thu" và "sắp đến hạn" lấy từ kỳ thanh toán tháng này (trang Thanh toán)
+  const bill = await billSummary(room._id, user);
 
-  let amount = 0;
-  let target = 0;
-  let paid = 0;
-  let total = 0;
-  for (const c of contributions) {
-    if (c.dueDate < monthStart || c.dueDate >= monthEnd) continue;
-    for (const p of c.payments) {
-      total += 1;
-      target += c.amount;
-      if (p.status === "PAID") {
-        paid += 1;
-        amount += c.amount;
+  const roomId = new mongoose.Types.ObjectId(String(room._id));
+  const today = todayVN();
+  const month = today.slice(0, 7);
+  const monthStart = (m) => new Date(`${m}-01T00:00:00+07:00`);
+  const shift = (m, n) => {
+    const [y, mo] = m.split("-").map(Number);
+    return new Date(Date.UTC(y, mo - 1 + n, 1)).toISOString().slice(0, 7);
+  };
+  const alive = { room: roomId, deletedAt: null, approval: { $ne: "REJECTED" } };
+  // Thứ Hai -> Chủ nhật của tuần này
+  const d = new Date(`${today}T00:00:00Z`);
+  const monday = new Date(d.getTime() - ((d.getUTCDay() + 6) % 7) * 86_400_000).toISOString().slice(0, 10);
+  const sunday = new Date(new Date(`${monday}T00:00:00Z`).getTime() + 6 * 86_400_000).toISOString().slice(0, 10);
+
+  const [byCategory, prev, breakdown, myWeek, txs, doneDuties] = await Promise.all([
+    Expense.aggregate([
+      { $match: { ...alive, date: { $gte: monthStart(month), $lt: monthStart(shift(month, 1)) } } },
+      { $group: { _id: "$category", amount: { $sum: "$amount" } } },
+      { $sort: { amount: -1 } },
+    ]),
+    Expense.aggregate([
+      { $match: { ...alive, date: { $gte: monthStart(shift(month, -1)), $lt: monthStart(month) } } },
+      { $group: { _id: null, amount: { $sum: "$amount" } } },
+    ]),
+    livingView(room._id),
+    Duty.find({ room: room._id, assignee: user._id, date: { $gte: monday, $lte: sunday } }).select("title date status").lean(),
+    Transaction.find({ room: room._id, voidedAt: null, kind: { $ne: "TRANSFER" } })
+      .sort({ createdAt: -1 })
+      .limit(6)
+      .populate("member", "fullName")
+      .populate("createdBy", "fullName")
+      .lean(),
+    Duty.find({ room: room._id, status: "DONE", doneAt: { $gte: new Date(Date.now() - 7 * 86_400_000) } })
+      .sort({ doneAt: -1 })
+      .limit(6)
+      .populate("assignee", "fullName")
+      .lean(),
+  ]);
+
+  // Hoạt động gần đây: tiền vào / ra quỹ + việc trực đã làm xong, mới nhất trước
+  const activity = [
+    ...txs.map((t) => ({
+      id: String(t._id),
+      at: t.createdAt,
+      type: t.type === "IN" ? "IN" : "OUT",
+      who: t.type === "IN" ? t.member?.fullName || t.createdBy?.fullName || "" : t.createdBy?.fullName || "",
+      text: t.description,
+      amount: t.amount,
+      link: t.type === "IN" ? "/thanh-toan" : "/giao-dich",
+    })),
+    ...doneDuties.map((x) => ({
+      id: String(x._id),
+      at: x.doneAt,
+      type: "DUTY",
+      who: x.assignee?.fullName || "",
+      text: `Đã làm xong "${x.title}"`,
+      link: "/viec-phong",
+    })),
+  ]
+    .sort((a, b) => new Date(b.at) - new Date(a.at))
+    .slice(0, 6);
+
+  const spent = await monthSpent(room._id);
+  // Phòng mới: các bước thủ quỹ cần làm để bắt đầu dùng (trang Tổng quan hiện danh sách tới khi xong hết)
+  const setup = isTreasurer
+    ? {
+        bank: Boolean(bill.treasurerBank?.account),
+        members: room.listMember.length > 1,
+        rent: Boolean(bill.feeTotal) || (await Bill.exists({ room: room._id, usesItems: true, "items.0": { $exists: true } })) !== null,
+        duties: (await Duty.exists({ room: room._id })) !== null,
       }
-    }
-  }
-
-  // Chưa đóng và hạn trong 7 ngày tới (hoặc đã quá hạn)
-  const soon = new Date(Date.now() + 7 * 86_400_000);
-  const dueSoon = [];
-  for (const c of contributions) {
-    if (c.dueDate > soon) continue;
-    for (const p of c.payments) {
-      if (p.status !== "UNPAID" || !p.user) continue;
-      if (!isTreasurer && !same(p.user._id, user._id)) continue;
-      dueSoon.push({
-        id: `${c._id}-${p.user._id}`,
-        name: p.user.fullName,
-        item: c.title,
-        amount: c.amount,
-        dueDate: c.dueDate,
-      });
-    }
-  }
-  dueSoon.sort((a, b) => new Date(a.dueDate) - new Date(b.dueDate));
-
+    : null;
   return res.json({
+    setup,
     roomName: room.roomName,
+    inviteCode: room.inviteCode,
     fundBalance: room.fundBalance,
     memberCount: room.listMember.length,
-    pendingMemberCount: room.pendingMembers?.length ?? 0,
-    collected: total ? { amount, target, paid, members: total } : null,
-    spent: await monthSpent(room._id),
-    dueSoon,
+    pendingMemberCount: isTreasurer ? room.pendingMembers?.length ?? 0 : 0,
+    collected: bill.feeTotal
+      ? { amount: bill.collected, target: bill.feeTotal, paid: bill.paidMembers, members: bill.memberCount }
+      : null,
+    spent: {
+      ...spent,
+      previous: prev[0]?.amount ?? 0,
+      byCategory: byCategory.map((c) => ({ category: c._id || "Khác", amount: c.amount })),
+    },
+    breakdown,
+    bill: {
+      period: bill.period,
+      closed: bill.closed,
+      dueDate: bill.dueDate,
+      daysLeft: bill.daysLeft,
+      members: bill.members || [],
+      my: bill.my || null,
+      latestTopup: bill.latestTopup || null,
+      treasurerBank: bill.treasurerBank || null,
+    },
+    dueSoon: bill.dueSoon,
     duties: await todayDuties(room._id),
+    myWeek: { monday, days: myWeek.map((x) => ({ date: x.date, title: x.title, status: x.status })) },
+    activity,
   });
 }
 
@@ -303,10 +359,22 @@ export async function leaveRoom(req, res) {
       });
     }
 
+    // Như Splitwise: phải quyết toán xong với quỹ (không nợ, không còn tiền dư, không còn khoản chờ) mới được rời
+    if (others.length > 0) {
+      const settlement = await memberSettlement(room._id, user._id);
+      if (!settlement.clear) {
+        return res.status(409).json({
+          message: `Bạn chưa quyết toán xong với quỹ: ${describeSettlement(settlement, "Bạn")}. Hãy nhờ thủ quỹ xử lý trước khi rời phòng.`,
+          settlement,
+        });
+      }
+    }
+
     if (others.length === 0) {
       await room.deleteOne(); // người cuối cùng rời đi thì xóa phòng
       await Duty.deleteMany({ room: room._id });
       await Adjustment.deleteMany({ room: room._id });
+      await Bill.deleteMany({ room: room._id });
     } else {
       room.listMember = others;
       await room.save();
@@ -470,4 +538,112 @@ export async function transferTreasurer(req, res) {
     message: "Đã chuyển quyền thủ quỹ",
     room: await loadRoom(roomId, req.user._id),
   });
+}
+
+// DELETE /api/rooms/:roomId/members/:userId -> { room }
+// Thủ quỹ mời một thành viên ra khỏi phòng (dọn giống như khi người đó tự rời phòng)
+export async function removeMember(req, res) {
+  if (!requireTreasurer(req, res)) return;
+  const { roomId, userId } = req.params;
+  if (!mongoose.isValidObjectId(userId)) {
+    return res.status(400).json({ message: "Mã người dùng không hợp lệ" });
+  }
+  if (same(userId, req.user._id)) {
+    return res.status(400).json({ message: "Bạn không thể tự mời mình ra. Hãy chuyển quyền thủ quỹ rồi dùng Rời phòng" });
+  }
+
+  // Chưa quyết toán xong thì chặn; thủ quỹ vẫn có thể mời ra nếu ghi lý do (xóa nợ / bỏ qua),
+  // việc này được báo cả phòng kèm số tiền để minh bạch. Khoản báo đóng đang chờ thì phải xử lý trước.
+  const settlement = await memberSettlement(roomId, userId);
+  const force = req.body?.force === true || req.query?.force === "1";
+  const reason = String(req.body?.reason ?? req.query?.reason ?? "").trim().slice(0, 200);
+  const settlementNote = settlement.clear ? "" : describeSettlement(settlement, "Người này");
+  if (!settlement.clear) {
+    if (settlement.pending.count) {
+      return res.status(409).json({
+        message: `Còn ${settlement.pending.count} lần báo đóng của người này đang chờ xác nhận. Hãy xác nhận hoặc từ chối trước.`,
+        settlement,
+      });
+    }
+    if (!force || !reason) {
+      return res.status(409).json({
+        message: `Chưa quyết toán xong: ${settlementNote}. Hãy xử lý trước, hoặc ghi lý do để vẫn mời ra.`,
+        settlement,
+        needsReason: true,
+      });
+    }
+  }
+
+  const room = await Room.findOneAndUpdate(
+    { _id: roomId, listMember: userId },
+    { $pull: { listMember: userId } },
+    { returnDocument: "after" },
+  );
+  if (!room) return res.status(404).json({ message: "Người này không còn trong phòng" });
+
+  const target = await User.findOneAndUpdate(
+    { _id: userId },
+    { roomJoined: null, roleInRoom: "NONE" },
+    { returnDocument: "after" },
+  );
+  // Bỏ các việc chưa làm từ hôm nay của người đó; yêu cầu điều chỉnh có thể đủ người duyệt
+  await Duty.deleteMany({ room: room._id, assignee: userId, status: "TODO", date: { $gte: todayVN() } });
+  await settlePendingAdjustments(room._id);
+
+  await notify({
+    users: [userId],
+    room: room._id,
+    type: "ROOM",
+    message: `Bạn đã được mời ra khỏi phòng ${room.roomName}`,
+    actor: req.user._id,
+  });
+  const writeOff = settlementNote ? ` khi chưa quyết toán xong (${settlementNote}). Lý do: ${reason}` : "";
+  await notifyRoom(room._id, {
+    type: settlementNote ? "FUND" : "ROOM",
+    message: `${target?.fullName || "Một thành viên"} không còn ở trong phòng${writeOff}`,
+    self: `Bạn đã mời ${target?.fullName || "một thành viên"} ra khỏi phòng${writeOff}`,
+    link: "/thanh-vien",
+    actor: req.user._id,
+  });
+
+  return res.json({ message: "Đã mời thành viên ra khỏi phòng", room: await loadRoom(roomId, req.user._id) });
+}
+
+// PATCH /api/rooms/:roomId { roomName } -> { room }
+export async function renameRoom(req, res) {
+  if (!requireTreasurer(req, res)) return;
+  const roomName = String(req.body?.roomName ?? "").trim().replace(/\s+/g, " ");
+  if (!roomName || roomName.length > 100) {
+    return res.status(400).json({ message: "Tên phòng phải từ 1 đến 100 ký tự" });
+  }
+  const room = await Room.findByIdAndUpdate(req.params.roomId, { roomName }, { returnDocument: "after" });
+  if (!room) return res.status(404).json({ message: "Không tìm thấy phòng" });
+
+  await notifyRoom(room._id, {
+    type: "ROOM",
+    message: `Thủ quỹ đã đổi tên phòng thành "${roomName}"`,
+    self: `Bạn đã đổi tên phòng thành "${roomName}"`,
+    link: "/cai-dat",
+    actor: req.user._id,
+  });
+  return res.json({ room: await loadRoom(room._id, req.user._id) });
+}
+
+// POST /api/rooms/:roomId/invite-code -> { room }
+// Đổi mã mời mới: mã cũ (lỡ chia sẻ ra ngoài) không dùng được nữa
+export async function regenerateInviteCode(req, res) {
+  if (!requireTreasurer(req, res)) return;
+  const inviteCode = await makeInviteCode();
+  const room = await Room.findByIdAndUpdate(req.params.roomId, { inviteCode }, { returnDocument: "after" });
+  if (!room) return res.status(404).json({ message: "Không tìm thấy phòng" });
+
+  await notify({
+    room: room._id,
+    type: "ROOM",
+    message: "",
+    link: "/cai-dat",
+    actor: req.user._id,
+    self: `Bạn đã đổi mã mời phòng thành ${inviteCode}. Mã cũ không dùng được nữa`,
+  });
+  return res.json({ room: await loadRoom(room._id, req.user._id) });
 }

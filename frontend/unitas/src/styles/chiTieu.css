@@ -379,6 +379,7 @@
 
 .ct-tag--cash { background: rgb(245 184 0 / 14%); color: #b88a00; }
 .ct-tag--account { background: rgb(34 163 160 / 14%); color: var(--ct-account); }
+.ct-tag--member { background: rgb(139 92 246 / 14%); color: #7c4dda; }
 
 .ct-tag-dot {
   width: 8px;
@@ -717,16 +718,84 @@
 
 .ct-zoom {
   position: fixed;
-  z-index: 70;
+  z-index: 90;
   inset: 0;
-  display: grid;
-  place-items: center;
-  padding: 24px;
-  background: rgb(0 0 0 / 80%);
+  display: flex;
+  flex-direction: column;
+  background: rgb(0 0 0 / 88%);
+}
+
+.ct-zoom-bar {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 10px 12px;
+}
+
+.ct-zoom-bar .db-btn,
+.ct-zoom-bar .ct-icon-btn {
+  background: rgb(255 255 255 / 12%);
+  color: #fff;
+  border-color: transparent;
+}
+
+/* Vừa chiều ngang, cuộn dọc: hóa đơn dài vẫn đọc rõ chữ */
+.ct-zoom-scroll {
+  flex: 1;
+  overflow: auto;
+  padding: 0 16px 24px;
+  text-align: center;
+  -webkit-overflow-scrolling: touch;
+}
+
+.ct-zoom-scroll img {
+  width: min(100%, 760px);
+  height: auto;
+  border-radius: 8px;
+  cursor: zoom-in;
+}
+
+.ct-zoom-scroll img.is-actual {
+  width: auto;
+  max-width: none;
   cursor: zoom-out;
 }
 
-.ct-zoom img { max-width: 100%; max-height: 100%; border-radius: 8px; }
+/* Ảnh ở bước xem lại trước khi lưu: bấm để mở cỡ lớn */
+.ct-review-img {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: zoom-in;
+}
+
+.ct-review-img img { display: block; width: 100%; border-radius: 10px; }
+
+.ct-review-img span {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: rgb(0 0 0 / 65%);
+  color: #fff;
+  font-size: 0.78rem;
+}
+
+.ct-receipt-thumb--empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  border: 1px dashed var(--db-line);
+  border-radius: 10px;
+}
 
 /* ---------- Bảng thêm khoản chi ---------- */
 .ct-overlay:has(.ct-sheet) {
@@ -1223,7 +1292,7 @@
 
 .ct-seg {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
   gap: 8px;
 }
 
@@ -1418,7 +1487,9 @@
   .ct-action small { display: none; }
   .ct-review { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; overflow-y: auto; }
   .ct-review-source { flex-direction: row; align-items: center; border-right: 0; border-bottom: 1px solid var(--db-line); }
-  .ct-review-source img { width: 64px; height: 84px; object-fit: cover; }
+  .ct-review-img { width: 72px; flex: none; }
+  .ct-review-source img { width: 72px; height: 96px; object-fit: cover; object-position: top; }
+  .ct-review-img span { right: 4px; bottom: 4px; padding: 3px; font-size: 0; gap: 0; }
   .ct-review-form { overflow: visible; }
 }
 
@@ -1726,4 +1797,117 @@
 /* Điện thoại dùng nút tròn nổi thay cho nút này */
 @media (max-width: 760px) {
   .ct-add-btn { display: none; }
+}
+
+/* ---------- Khoản thu (tiền đóng quỹ) trên trang Giao dịch ---------- */
+.ct-in {
+  color: var(--ct-green);
+}
+
+.ct-in-icon {
+  --cat: var(--ct-green);
+}
+
+/* ----- Ảnh hóa đơn trong chi tiết khoản chi: hiện nguyên ảnh cho minh bạch ----- */
+.ct-receipt-full {
+  margin: 0;
+}
+
+.ct-receipt-full > button {
+  display: block;
+  width: 100%;
+  max-height: 420px;
+  overflow: hidden;
+  padding: 0;
+  border: 1px solid var(--db-line);
+  border-radius: 12px;
+  background: var(--db-field);
+  cursor: zoom-in;
+}
+
+.ct-receipt-full img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.ct-receipt-full figcaption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 8px;
+  font-size: 0.82rem;
+}
+
+.ct-receipt-change {
+  cursor: pointer;
+}
+
+.ct-receipt-empty {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 14px;
+  border: 1px dashed var(--db-line);
+  border-radius: 12px;
+}
+
+.ct-receipt-empty label {
+  cursor: pointer;
+}
+
+/* ----- Khoản chi đã xóa (xóa mềm) ----- */
+.ct-deleted-note {
+  margin: 0 0 8px;
+  font-size: 0.85rem;
+}
+
+.ct-row--deleted {
+  cursor: default;
+  opacity: 0.85;
+}
+
+.ct-row--deleted .ct-row-main b {
+  text-decoration: line-through;
+}
+
+/* ----- Ảnh hóa đơn đi kèm khoản chi (bước xem lại) ----- */
+.ct-receipt-attach {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  font-size: 0.85rem;
+}
+
+.ct-receipt-attach.is-ok {
+  background: rgb(36 123 88 / 12%);
+  color: #2f9e6e;
+}
+
+.ct-receipt-attach.is-missing {
+  background: rgb(229 182 0 / 12%);
+  color: #b88a00;
+}
+
+.ct-receipt-attach label {
+  cursor: pointer;
+}
+
+/* ----- Thành viên: khoản chi luôn là "Tôi trả trước" ----- */
+.ct-pocket-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgb(139 92 246 / 10%);
+  color: inherit;
+  font-size: 0.88rem;
 }

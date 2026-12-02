@@ -67,11 +67,11 @@ const populated = (query) =>
 async function sendOne(res, id, viewer, status = 200) {
   const [a, room] = await Promise.all([
     populated(Adjustment.findById(id)),
-    Room.findById(viewer.roomJoined).select("listMember fundBalance cashBalance"),
+    Room.findById(viewer.roomJoined).select("listMember fundBalance"),
   ]);
   return res.status(status).json({
     adjustment: toDto(a, room?.listMember ?? [], viewer),
-    cashBalance: room?.cashBalance ?? 0,
+    cashBalance: 0, // một quỹ
     accountBalance: room ? balanceOf(room, "ACCOUNT") : 0,
   });
 }

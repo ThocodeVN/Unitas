@@ -38,3 +38,4 @@ export const setDutyStatus = (id, status) =>
 
 export const deleteDuty = (id) =>
   request(`/duties/${id}`, { method: "DELETE" });
+

@@ -19,6 +19,11 @@ const notificationSchema = new mongoose.Schema(
     link: { type: String, default: "" }, // trang liên quan, vd "/quy-chung"
     actor: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
     read: { type: Boolean, default: false },
+    // Hoạt động thường ngày của người khác (chi tiêu, xác nhận đóng tiền, tick việc trực...):
+    // lưu ở trạng thái đã đọc để không làm tăng số trên chuông; ai không muốn xem thì ẩn hẳn
+    quiet: { type: Boolean, default: false },
+    // Dòng "Bạn đã ..." ghi lại việc chính mình làm
+    own: { type: Boolean, default: false },
   },
   { timestamps: { createdAt: true, updatedAt: false } },
 );

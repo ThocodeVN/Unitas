@@ -1236,12 +1236,24 @@
   }
 }
 
-/* ---------- Chuyển tiền mặt ↔ tài khoản ---------- */
+/* ---------- Thẻ số dư: một quỹ ---------- */
+.cf-balance-note {
+  margin: 16px 0 0;
+  color: var(--db-muted, #6b6b65);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
 .cf-balance-actions {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 1fr;
   gap: 10px;
   margin-top: 20px;
+}
+
+/* Một cột số dư mỗi mốc thời gian: cột rộng hơn */
+.cf-time-bars .account-bar {
+  width: min(34px, 70%);
 }
 
 .cf-balance-actions .cf-adjust-button {
@@ -1259,5 +1271,287 @@
 @media (max-width: 480px) {
   .cf-balance-actions {
     grid-template-columns: 1fr;
+  }
+}
+
+/* ----- Đối soát ----- */
+.cf-muted {
+  font-weight: 400;
+  color: var(--db-muted, #6b6b63);
+}
+
+.cf-reconcile-diff {
+  margin-top: 6px;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.cf-reconcile-diff.is-ok { color: #247b58; }
+.cf-reconcile-diff.is-bad { color: #a9463d; }
+
+@media (prefers-color-scheme: dark) {
+  .cf-reconcile-diff.is-ok { color: #6ac395; }
+  .cf-reconcile-diff.is-bad { color: #e08a80; }
+}
+
+/* ===== Tiền trong quỹ dành cho việc gì ===== */
+.cf-split-bar {
+  display: flex;
+  height: 12px;
+  margin: 10px 0 14px;
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--db-field, #f6f6f3);
+}
+
+.cf-split-bar i {
+  display: block;
+  height: 100%;
+}
+
+.cf-split-bar i + i {
+  border-left: 2px solid var(--db-card, #fff);
+}
+
+.cf-split-list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cf-split-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 2px 12px;
+}
+
+.cf-split-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.cf-split-name i {
+  width: 10px;
+  height: 10px;
+  flex: none;
+  border-radius: 3px;
+}
+
+.cf-split-list strong {
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+
+.cf-split-list small {
+  grid-column: 1 / -1;
+  padding-left: 18px;
+  color: var(--db-muted, #6b6b65);
+  font-size: 12px;
+}
+
+.cf-split-list li.is-warn strong,
+.cf-split-list li.is-warn small {
+  color: #a07b00;
+}
+
+.cf-split-list li.is-bad strong,
+.cf-split-list li.is-bad small {
+  color: #c0574b;
+}
+
+.cf-balance-actions .cf-adjust-button {
+  justify-content: center;
+  text-decoration: none;
+}
+
+/* ===== Chuyển tiền vào quỹ ===== */
+.cf-receive {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin: 16px 0;
+}
+
+.cf-receive .bq-qr {
+  flex: none;
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.cf-receive-info {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.cf-receive-bank {
+  color: var(--db-muted, #6b6b65);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.cf-receive-account {
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  word-break: break-all;
+}
+
+.cf-receive-holder {
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.cf-receive-info .cf-btn {
+  justify-self: start;
+  margin-top: 6px;
+}
+
+.cf-receive-info small {
+  margin-top: 6px;
+  color: var(--db-muted, #6b6b65);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.cf-receive-empty {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 16px 0;
+  padding: 14px;
+  border-radius: 12px;
+  background: var(--db-field, #f6f6f3);
+  color: var(--db-muted, #6b6b65);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.cf-receive-empty svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+
+/* ===== Giao dịch gần nhất ===== */
+.cf-recent .cf-btn {
+  text-decoration: none;
+}
+
+.cf-recent-list {
+  display: grid;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cf-recent-list li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 0;
+}
+
+.cf-recent-list li + li {
+  border-top: 1px dashed var(--db-line, #e7e7e1);
+}
+
+.cf-recent-icon {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  flex: none;
+  place-items: center;
+  border-radius: 50%;
+  font-weight: 800;
+}
+
+.cf-recent-icon.is-in {
+  background: #eaf6ef;
+  color: #247b58;
+}
+
+.cf-recent-icon.is-out {
+  background: #fff0ee;
+  color: #a9463d;
+}
+
+.cf-recent-main {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+}
+
+.cf-recent-main strong {
+  overflow: hidden;
+  font-size: 13.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cf-recent-main small {
+  color: var(--db-muted, #6b6b65);
+  font-size: 12px;
+}
+
+.cf-recent-amount {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.cf-recent-amount.is-in {
+  color: #247b58;
+}
+
+@media (max-width: 560px) {
+  .cf-receive {
+    flex-direction: column;
+    align-items: stretch;
+    text-align: center;
+  }
+
+  .cf-receive .bq-qr {
+    align-self: center;
+  }
+
+  .cf-receive-info .cf-btn {
+    justify-self: center;
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  .cf-split-bar i + i {
+    border-left-color: #18181a;
+  }
+
+  .cf-split-list li.is-warn strong,
+  .cf-split-list li.is-warn small {
+    color: #e5b600;
+  }
+
+  .cf-split-list li.is-bad strong,
+  .cf-split-list li.is-bad small {
+    color: #e08a80;
+  }
+
+  .cf-recent-icon.is-in {
+    background: #1a3026;
+    color: #6ac395;
+  }
+
+  .cf-recent-icon.is-out {
+    background: #3a1d1a;
+    color: #e08a80;
+  }
+
+  .cf-recent-amount.is-in {
+    color: #6ac395;
   }
 }

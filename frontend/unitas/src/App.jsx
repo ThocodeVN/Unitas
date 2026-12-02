@@ -1,22 +1,31 @@
+import { lazy, Suspense } from "react";
 import { Routes, Route, Navigate } from "react-router-dom";
 import AuthLayout from "./components/AuthLayout";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
 import Home from "./pages/Home";
-import ForgotPassword from "./pages/ForgotPassword";
-import ResetPassword from "./pages/ResetPassword";
-import Dashboard from "./pages/Dashboard";
-import RoomMembers from "./pages/RoomMembers";
-import RoomSettings from "./pages/RoomSettings";
-import CommonFund from "./pages/CommonFund";
-import ViecPhong from "./pages/ViecPhong";
-import ChiTieu from "./pages/ChiTieu";
-import Payment from "./pages/Payment";
-import Statistics from "./pages/Statistics";
-import FeaturePlaceholder from "./pages/FeaturePlaceholder";
+
+// Tải theo trang: mở tới trang nào mới tải code của trang đó (lần đầu vào app nhẹ hơn nhiều)
+const ForgotPassword = lazy(() => import("./pages/ForgotPassword"));
+const ResetPassword = lazy(() => import("./pages/ResetPassword"));
+const Dashboard = lazy(() => import("./pages/Dashboard"));
+const RoomMembers = lazy(() => import("./pages/RoomMembers"));
+const RoomSettings = lazy(() => import("./pages/RoomSettings"));
+const CommonFund = lazy(() => import("./pages/CommonFund"));
+const ViecPhong = lazy(() => import("./pages/ViecPhong"));
+const ChiTieu = lazy(() => import("./pages/ChiTieu"));
+const Payment = lazy(() => import("./pages/Payment"));
+const Statistics = lazy(() => import("./pages/Statistics"));
+
+const PageLoading = () => (
+  <div className="db-page-loading" role="status" aria-live="polite">
+    Đang tải…
+  </div>
+);
 
 export default function App() {
   return (
+    <Suspense fallback={<PageLoading />}>
     <Routes>
       {/* Đăng nhập / Đăng ký dùng chung khung AuthLayout (có hai tab) */}
       <Route element={<AuthLayout />}>
@@ -40,10 +49,9 @@ export default function App() {
         <Route path="viec-phong" element={<ViecPhong />} />
         <Route path="thanh-vien" element={<RoomMembers />} />
         <Route path="cai-dat" element={<RoomSettings />} />
-        <Route path="ho-so" element={<FeaturePlaceholder />} />
-        <Route path="doi-mat-khau" element={<FeaturePlaceholder />} />
       </Route>
       <Route path="*" element={<Navigate to="/login" replace />} />
     </Routes>
+    </Suspense>
   );
 }

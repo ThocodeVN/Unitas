@@ -15,10 +15,8 @@ export const NAV = [
   { label: "Cài đặt phòng", to: "/cai-dat", icon: "gear" },
 ];
 
-const EXTRA = {
-  "/ho-so": "Hồ sơ cá nhân",
-  "/doi-mat-khau": "Đổi mật khẩu",
-};
+// Trang không có trong menu nhưng cần tiêu đề (hồ sơ, đổi mật khẩu đã chuyển thành hộp thoại ở menu tài khoản)
+const EXTRA = {};
 
 export function findTitle(pathname) {
   if (EXTRA[pathname]) return EXTRA[pathname];
