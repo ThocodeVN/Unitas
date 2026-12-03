@@ -178,7 +178,9 @@ async function prepareForOcr(file) {
       el.src = url;
     });
     const longSide = Math.max(img.width, img.height);
-    const scale = Math.min(4, Math.max(1, 2000 / longSide)); // ảnh nhỏ thì phóng to tới ~2000px
+    // Đưa cạnh dài về ~2000px: ảnh nhỏ thì phóng to, ảnh điện thoại (4000px+) thì thu nhỏ.
+    // Không thu nhỏ thì ảnh iPhone gửi lên vài MB, máy chủ từ chối (giới hạn 2 MB) -> báo lỗi.
+    const scale = Math.min(4, 2000 / longSide);
     const canvas = document.createElement("canvas");
     canvas.width = Math.round(img.width * scale);
     canvas.height = Math.round(img.height * scale);
