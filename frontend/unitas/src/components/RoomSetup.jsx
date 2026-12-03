@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { createRoom, joinRoom } from "../services/roomApi";
+import { callName } from "../utils/callName";
 
 const svgProps = {
   viewBox: "0 0 24 24",
@@ -36,7 +37,7 @@ export default function RoomSetup({ user, onResult }) {
   const [busy, setBusy] = useState("");
   const [errors, setErrors] = useState({ create: "", join: "" });
 
-  const firstName = (user.fullName || "").trim().split(/\s+/).pop() || "bạn";
+  const firstName = callName(user.fullName);
 
   // action trả về { room, pending }
   const run = async (kind, action) => {

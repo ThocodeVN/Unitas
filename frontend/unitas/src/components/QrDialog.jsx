@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import QRCode from "qrcode";
+import { toQrDataURL } from "../utils/qr";
 
 export default function QrDialog({ room, link, onCopy, onClose }) {
   const [src, setSrc] = useState("");
@@ -7,7 +7,7 @@ export default function QrDialog({ room, link, onCopy, onClose }) {
 
   useEffect(() => {
     let alive = true;
-    QRCode.toDataURL(link, {
+    toQrDataURL(link, {
       width: 640,
       margin: 2,
       errorCorrectionLevel: "M",
