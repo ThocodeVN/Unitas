@@ -59,6 +59,13 @@ app.use((req, res) => {
 });
 
 app.use((err, req, res, next) => {
+  // Lỗi do dữ liệu gửi lên (không phải lỗi máy chủ): báo rõ để người dùng biết cách sửa
+  if (err.type === "entity.too.large") {
+    return res.status(413).json({ message: "Ảnh hoặc dữ liệu gửi lên quá lớn. Hãy chụp lại hoặc chọn ảnh nhỏ hơn." });
+  }
+  if (err.type === "entity.parse.failed") {
+    return res.status(400).json({ message: "Dữ liệu gửi lên không hợp lệ" });
+  }
   console.error(err);
   res.status(500).json({ message: "Lỗi máy chủ" });
 });
