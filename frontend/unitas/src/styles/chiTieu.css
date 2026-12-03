@@ -1458,7 +1458,7 @@
 .ct-toast {
   position: fixed;
   z-index: 80;
-  bottom: 24px;
+  bottom: calc(24px + var(--db-tabbar-h, 0px));
   left: 50%;
   display: flex;
   align-items: center;
@@ -1687,7 +1687,8 @@
     position: fixed;
     z-index: 55;
     right: 18px;
-    bottom: calc(18px + env(safe-area-inset-bottom));
+    /* nằm trên thanh tab dưới màn hình (bottomNav.css) */
+    bottom: calc(16px + var(--db-tabbar-h, env(safe-area-inset-bottom)));
     display: block;
   }
 
@@ -1707,7 +1708,8 @@
 
   .ct-sheet-foot { padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
   .ct-resume { margin: 10px 16px 0; }
-  .ct-list-card { margin-bottom: 80px; }
+  /* chừa chỗ cuối trang cho nút "+" nổi (trước đây đặt dưới danh sách nên tạo khoảng trống giữa trang) */
+  .ct-page { padding-bottom: 72px; }
 }
 
 /* ---------- Nút vàng "Thêm khoản chi" + menu chọn cách thêm ---------- */
@@ -1910,4 +1912,265 @@
   background: rgb(139 92 246 / 10%);
   color: inherit;
   font-size: 0.88rem;
+}
+
+/* ======================================================================
+   Điện thoại: trang Giao dịch gọn hơn
+   - 4 thẻ số liệu gộp thành 1 thẻ (tổng chi to, 3 số nhỏ một hàng)
+   - ô tìm + nút "Lọc" một hàng, hai ô chọn chuyển vào bảng lọc trượt từ dưới lên
+   - nhãn (Trả trước · chờ duyệt...) xuống dòng dưới tên, không cắt tên nữa
+   ====================================================================== */
+.ct-filter-btn {
+  display: none;
+}
+
+@media (max-width: 600px) {
+  .ct-stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0;
+    overflow: hidden;
+    margin-bottom: 14px;
+    border: 1px solid var(--db-line);
+    border-radius: 16px;
+    background: var(--db-card);
+  }
+
+  .ct-stat {
+    gap: 3px;
+    padding: 11px 10px 13px;
+    border: 0;
+    border-radius: 0;
+    background: none;
+  }
+
+  .ct-stat--main {
+    grid-column: 1 / -1;
+    padding: 15px 16px 13px;
+    border-bottom: 1px solid var(--db-line);
+    background: linear-gradient(135deg, rgb(245 184 0 / 16%), transparent 70%);
+  }
+
+  .ct-stat:nth-child(n + 3) {
+    border-left: 1px solid var(--db-line);
+  }
+
+  .ct-stat-month,
+  .ct-stat:not(.ct-stat--main) .ct-stat-sub {
+    display: none;
+  }
+
+  .ct-stat:not(.ct-stat--main) .ct-stat-label {
+    font-size: 11.5px;
+  }
+
+  .ct-stat:not(.ct-stat--main) strong {
+    overflow: hidden;
+    font-size: 13.5px;
+    letter-spacing: -0.01em;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* Thanh công cụ: tháng một hàng, tìm + Lọc một hàng */
+  .ct-toolbar {
+    gap: 8px;
+  }
+
+  .ct-month {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .ct-search {
+    min-width: 0;
+    height: 44px;
+  }
+
+  .ct-toolbar .ct-select {
+    display: none;
+  }
+
+  .ct-filter-btn {
+    position: relative;
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 6px;
+    height: 44px;
+    padding: 0 14px;
+    border: 1px solid var(--db-line);
+    border-radius: 10px;
+    background: var(--db-field);
+    color: var(--db-ink);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .ct-filter-btn.on {
+    border-color: var(--db-gold);
+    background: rgb(245 184 0 / 12%);
+  }
+
+  .ct-filter-count {
+    display: grid;
+    min-width: 18px;
+    height: 18px;
+    place-items: center;
+    padding: 0 5px;
+    border-radius: 999px;
+    background: var(--db-gold);
+    color: #111;
+    font-size: 11px;
+    font-weight: 800;
+  }
+
+  /* Dòng giao dịch: biểu tượng | tên + mô tả + nhãn | số tiền */
+  .ct-row {
+    display: grid;
+    grid-template-columns: 38px minmax(0, 1fr) auto;
+    column-gap: 12px;
+    row-gap: 0;
+    align-items: center;
+  }
+
+  .ct-row > .ct-cat-icon {
+    grid-row: 1 / span 2;
+    grid-column: 1;
+  }
+
+  .ct-row-main {
+    grid-row: 1;
+    grid-column: 2;
+  }
+
+  .ct-row-amount {
+    grid-row: 1 / span 2;
+    grid-column: 3;
+  }
+
+  .ct-row-tags {
+    grid-row: 2;
+    grid-column: 2;
+    flex-wrap: wrap;
+    margin-top: 5px;
+  }
+
+  /* Không còn nhãn nào hiện (nhãn Quỹ/Tài khoản đã ẩn trên điện thoại) thì bỏ hẳn hàng nhãn */
+  .ct-row-tags:not(:has(.ct-tag:not(.ct-tag--cash, .ct-tag--account))) {
+    display: none;
+  }
+}
+
+/* Bảng lọc trượt từ dưới lên */
+.ct-fsheet-overlay {
+  position: fixed;
+  z-index: 70;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  background: rgb(0 0 0 / 45%);
+  animation: ct-fade 0.18s ease-out;
+}
+
+.ct-fsheet {
+  width: 100%;
+  max-height: 85vh;
+  overflow-y: auto;
+  padding: 8px 16px calc(16px + env(safe-area-inset-bottom));
+  border-radius: 20px 20px 0 0;
+  background: var(--db-card);
+  color: var(--db-ink);
+  animation: ct-sheet-up 0.22s ease-out;
+}
+
+.ct-fsheet-grip {
+  display: block;
+  width: 40px;
+  height: 4px;
+  margin: 0 auto 10px;
+  border-radius: 999px;
+  background: var(--db-line);
+}
+
+.ct-fsheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
+.ct-fsheet-head h3 {
+  margin: 0;
+  font-size: 17px;
+}
+
+.ct-fsheet-reset {
+  padding: 8px 4px;
+  border: 0;
+  background: none;
+  color: var(--db-muted);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ct-fsheet-group {
+  margin: 0;
+  padding: 10px 0 6px;
+  border: 0;
+}
+
+.ct-fsheet-group legend {
+  padding: 0;
+  margin-bottom: 8px;
+  color: var(--db-muted);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.ct-fsheet-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ct-fsheet-options button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 42px;
+  padding: 0 14px;
+  border: 1px solid var(--db-line);
+  border-radius: 999px;
+  background: var(--db-card);
+  color: var(--db-ink);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.ct-fsheet-options button.on {
+  border-color: var(--db-ink);
+  background: var(--db-ink);
+  color: var(--db-card);
+  font-weight: 600;
+}
+
+.ct-fsheet-done {
+  width: 100%;
+  height: 48px;
+  margin-top: 14px;
+}
+
+@keyframes ct-sheet-up {
+  from { transform: translateY(100%); }
+  to { transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ct-fsheet,
+  .ct-fsheet-overlay { animation: none; }
 }

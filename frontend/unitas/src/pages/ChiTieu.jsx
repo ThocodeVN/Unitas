@@ -275,7 +275,60 @@ const PATHS = {
   store: <><path d="M3 9l2-5h14l2 5M4 9v11h16V9" /><path d="M3 9h18M9 20v-6h6v6" /></>,
   pencil: <path d="M4 20h4L19 9l-4-4L4 16zM14 6l4 4" />,
   draft: <><path d="M5 3h10l4 4v14H5z" /><path d="M9 12h6M9 16h4" /></>,
+  filter: <path d="M4 6h16M7 12h10M10 18h4" />,
 };
+
+// Bộ lọc thu/chi và nguồn tiền: dùng chung cho ô chọn (máy tính) và bảng lọc (điện thoại)
+const TYPE_OPTIONS = [
+  ["", "Thu và chi"],
+  ["out", "Chỉ khoản chi"],
+  ["in", "Chỉ khoản thu"],
+  ["deleted", "Đã xóa (khôi phục được)"],
+];
+const SOURCE_OPTIONS = [
+  ["", "Mọi khoản"],
+  ["FUND", "Chi từ quỹ"],
+  ["MEMBER", "Thành viên trả trước"],
+];
+
+// Bảng lọc trượt từ dưới lên (chỉ dùng trên điện thoại): nút to, bấm một chạm
+function FilterSheet({ typeFilter, sourceFilter, onType, onSource, onClose }) {
+  useEffect(() => {
+    const onKey = (e) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  const group = (title, options, value, onChange) => (
+    <fieldset className="ct-fsheet-group">
+      <legend>{title}</legend>
+      <div className="ct-fsheet-options">
+        {options.map(([v, label]) => (
+          <button key={v || "all"} type="button" className={value === v ? "on" : ""} aria-pressed={value === v} onClick={() => onChange(v)}>
+            {value === v && <I name="check" size={15} />} {label}
+          </button>
+        ))}
+      </div>
+    </fieldset>
+  );
+
+  return (
+    <div className="ct-fsheet-overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="ct-fsheet" role="dialog" aria-modal="true" aria-label="Lọc giao dịch">
+        <span className="ct-fsheet-grip" aria-hidden="true" />
+        <div className="ct-fsheet-head">
+          <h3>Lọc giao dịch</h3>
+          {(typeFilter || sourceFilter) && (
+            <button type="button" className="ct-fsheet-reset" onClick={() => { onType(""); onSource(""); }}>Đặt lại</button>
+          )}
+        </div>
+        {group("Loại", TYPE_OPTIONS, typeFilter, onType)}
+        {typeFilter !== "in" && typeFilter !== "deleted" && group("Nguồn tiền", SOURCE_OPTIONS, sourceFilter, onSource)}
+        <button className="db-btn ct-fsheet-done" type="button" onClick={onClose}>Xong</button>
+      </div>
+    </div>
+  );
+}
 function I({ name, size = 18 }) {
   return (
     <svg className="ct-i" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -314,6 +367,8 @@ export default function ChiTieu() {
   const [incomes, setIncomes] = useState([]);
   const [incomeDetail, setIncomeDetail] = useState(null);
   const [typeFilter, setTypeFilter] = useState(""); // "" = cả thu và chi | "out" | "in"
+  const [filterOpen, setFilterOpen] = useState(false);
+  const filterCount = (typeFilter ? 1 : 0) + (sourceFilter ? 1 : 0);
   const [categoryModalOpen, setCategoryModalOpen] = useState(false);
   // Danh mục và hạn mức lưu trên máy chủ theo phòng: cả phòng dùng chung
   const [roomCategories, setRoomCategories] = useState([]);
@@ -484,8 +539,9 @@ export default function ChiTieu() {
             </span>
           </div>
         </article>
+        {/* Trên điện thoại 3 thẻ dưới thu gọn thành một hàng trong cùng thẻ: ẩn tên tháng và dòng giải thích */}
         <article className="ct-stat">
-          <span className="ct-stat-label">Tổng thu {monthLabel(month).toLowerCase()}</span>
+          <span className="ct-stat-label">Tổng thu<span className="ct-stat-month"> {monthLabel(month).toLowerCase()}</span></span>
           <strong className="ct-in">+{formatVND(incomeTotal)}</strong>
           <span className="ct-stat-sub">
             {incomeInMonth.length} lần đóng quỹ · chi TB {formatVND(daysPassed ? Math.round(total / daysPassed) : 0)}/ngày
@@ -497,7 +553,7 @@ export default function ChiTieu() {
           <span className="ct-stat-sub">Tiền chung của cả phòng, cập nhật theo mọi lần thu chi</span>
         </article>
         <article className="ct-stat">
-          <span className="ct-stat-label">Chi từ quỹ {monthLabel(month).toLowerCase()}</span>
+          <span className="ct-stat-label">Chi từ quỹ<span className="ct-stat-month"> {monthLabel(month).toLowerCase()}</span></span>
           <strong>{formatVND(total - memberTotal)}</strong>
           <span className="ct-stat-sub">
             {memberTotal > 0 ? `+ ${short(memberTotal)} thành viên trả trước (quỹ trả lại sau)` : "Không có khoản trả trước nào"}
@@ -518,18 +574,31 @@ export default function ChiTieu() {
               <I name="search" size={16} />
               <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Tìm khoản chi, món, cửa hàng, người đóng…" />
             </label>
+            {/* Điện thoại: hai ô chọn bên cạnh bị ẩn, gom vào bảng lọc trượt từ dưới lên */}
+            <button
+              type="button"
+              className={`ct-filter-btn${filterCount ? " on" : ""}`}
+              aria-haspopup="dialog"
+              onClick={() => setFilterOpen(true)}
+            >
+              <I name="filter" size={16} /> Lọc{filterCount > 0 && <span className="ct-filter-count">{filterCount}</span>}
+            </button>
             <select className="ct-select" value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} aria-label="Lọc thu hay chi">
-              <option value="">Thu và chi</option>
-              <option value="out">Chỉ khoản chi</option>
-              <option value="in">Chỉ khoản thu</option>
-              <option value="deleted">Đã xóa (khôi phục được)</option>
+              {TYPE_OPTIONS.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
             </select>
             <select className="ct-select" value={sourceFilter} onChange={(e) => setSourceFilter(e.target.value)} aria-label="Lọc theo nguồn tiền">
-              <option value="">Mọi khoản</option>
-              <option value="FUND">Chi từ quỹ</option>
-              <option value="MEMBER">Thành viên trả trước</option>
+              {SOURCE_OPTIONS.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
             </select>
           </div>
+          {filterOpen && (
+            <FilterSheet
+              typeFilter={typeFilter}
+              sourceFilter={sourceFilter}
+              onType={setTypeFilter}
+              onSource={setSourceFilter}
+              onClose={() => setFilterOpen(false)}
+            />
+          )}
 
           <div className="ct-chips" role="group" aria-label="Lọc theo danh mục">
             <button type="button" className={`ct-chip${!catFilter ? " on" : ""}`} onClick={() => setCatFilter("")}>Tất cả</button>
