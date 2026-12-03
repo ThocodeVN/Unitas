@@ -1,0 +1,69 @@
+# Đưa Unitas lên mạng
+
+| Phần | Nơi chạy | Gói |
+|---|---|---|
+| Database | MongoDB Atlas, vùng Singapore | M0 miễn phí (512 MB) |
+| Ảnh hóa đơn | Cloudinary | Miễn phí (25 GB) |
+| Backend (Express) | Render, vùng Singapore | Free |
+| Giao diện (React) | Vercel | Hobby (miễn phí) |
+
+Trình duyệt chỉ nói chuyện với Vercel; Vercel chuyển `/api/*` sang Render (`frontend/unitas/vercel.json`).
+Nhờ vậy cookie đăng nhập là cookie cùng trang, không bị Safari/iPhone chặn.
+
+> Không dán mật khẩu, khóa bí mật vào chat hay commit lên GitHub. Chỉ dán trên trang cài đặt của Render.
+
+## 1. MongoDB Atlas
+
+1. Tạo cluster **M0 Free**, nhà cung cấp AWS, vùng **Singapore (ap-southeast-1)**.
+2. *Database Access* -> tạo user (mật khẩu dài, không có ký tự `@ : / ?` cho dễ).
+3. *Network Access* -> *Add IP Address* -> `0.0.0.0/0` (Render không có IP cố định).
+4. *Connect* -> *Drivers* -> copy chuỗi `mongodb+srv://...`, thêm tên database trước dấu `?`, ví dụ `.../unitas?retryWrites=true&w=majority`.
+
+## 2. Cloudinary
+
+Đăng ký -> Dashboard -> copy dòng **API environment variable** (`cloudinary://...`).
+
+## 3. Backend trên Render
+
+1. Đăng nhập Render bằng GitHub -> **New -> Blueprint** -> chọn repo `Unitas`, nhánh muốn chạy.
+   Render đọc `render.yaml` và tạo dịch vụ **unitas-api** (Node 22, vùng Singapore, gói Free, `JWT_SECRET` tự sinh).
+2. Render hỏi các biến còn thiếu, điền:
+   - `MONGO_URI`: chuỗi ở bước 1
+   - `CLIENT_URL`: địa chỉ Vercel, ví dụ `https://unitas-sigma.vercel.app` (chưa có thì điền tạm, sửa sau)
+   - `PUBLIC_API_URL`: `CLIENT_URL` + `/api`
+   - `MAIL_USER`, `MAIL_PASS`: Gmail + mật khẩu ứng dụng (như trong `backend/.env`)
+   - `CLOUDINARY_URL`: dòng ở bước 2
+   - `GOOGLE_*`, `FACEBOOK_*`: để trống nếu chưa dùng đăng nhập mạng xã hội
+3. Đợi build xong, mở `https://unitas-api.onrender.com/api/health` phải thấy `"status":"ok"`.
+
+**Nếu tên `unitas-api` đã có người dùng**, Render đặt tên khác (ví dụ `unitas-api-x1y2`):
+sửa địa chỉ trong `frontend/unitas/vercel.json` cho đúng rồi push lại.
+
+## 4. Giao diện trên Vercel
+
+1. Đăng nhập Vercel bằng GitHub -> **Add New -> Project** -> chọn repo `Unitas`.
+2. **Root Directory**: `frontend/unitas`. Framework tự nhận là Vite. **Không** thêm biến `VITE_API_URL`.
+3. Deploy. Lấy địa chỉ web (ví dụ `https://unitas-sigma.vercel.app`), quay lại Render sửa `CLIENT_URL` và `PUBLIC_API_URL` cho khớp.
+
+## 5. Giữ backend luôn chạy
+
+Render Free tự ngủ sau 15 phút không ai dùng: lần mở đầu chậm 30-50 giây và **việc tự tạo kỳ đầu tháng,
+nhắc hạn đóng tiền, nhắc lịch trực không chạy lúc đang ngủ**.
+
+Cách miễn phí: tạo tài khoản ở https://cron-job.org -> tạo job gọi
+`https://unitas-api.onrender.com/api/health` **mỗi 10 phút**. (Gói Free có 750 giờ/tháng, đủ cho 1 dịch vụ chạy cả tháng.)
+
+## 6. Đăng nhập Google / Facebook (nếu dùng)
+
+- Google Cloud Console -> Credentials -> OAuth client -> thêm *Authorized redirect URI*:
+  `https://<địa-chỉ-vercel>/api/auth/google/callback`
+- Meta for Developers -> Facebook Login -> *Valid OAuth Redirect URIs*:
+  `https://<địa-chỉ-vercel>/api/auth/facebook/callback`, rồi chuyển app sang **Live** để người khác đăng nhập được.
+
+## 7. Kiểm tra sau khi deploy
+
+- Đăng ký tài khoản mới (nhận được mã qua Gmail), tạo phòng, mời người khác bằng mã.
+- Quên mật khẩu: link trong thư phải mở đúng địa chỉ Vercel.
+- Thử trên điện thoại (Safari/Chrome) để chắc cookie đăng nhập giữ được.
+
+Mỗi lần push lên nhánh đã chọn, Render và Vercel tự deploy lại.

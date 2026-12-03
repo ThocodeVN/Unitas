@@ -1,0 +1,44 @@
+# Render Blueprint: tạo backend Unitas trên Render (New -> Blueprint -> chọn repo này).
+# Các biến có "sync: false" Render sẽ hỏi lúc tạo: bạn tự dán giá trị thật trên trang Render.
+services:
+  - type: web
+    name: unitas-api
+    runtime: node
+    rootDir: backend
+    plan: free
+    region: singapore
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: "22"
+      # Vercel chuyển tiếp /api sang Render -> có 2 lớp proxy trước backend
+      - key: TRUST_PROXY
+        value: "2"
+      - key: JWT_SECRET
+        generateValue: true
+      - key: MONGO_URI
+        sync: false
+      # Địa chỉ web trên Vercel, ví dụ https://unitas-sigma.vercel.app
+      - key: CLIENT_URL
+        sync: false
+      # = CLIENT_URL + /api, ví dụ https://unitas-sigma.vercel.app/api
+      - key: PUBLIC_API_URL
+        sync: false
+      - key: MAIL_USER
+        sync: false
+      - key: MAIL_PASS
+        sync: false
+      - key: CLOUDINARY_URL
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: FACEBOOK_APP_ID
+        sync: false
+      - key: FACEBOOK_APP_SECRET
+        sync: false

@@ -4,6 +4,7 @@ import Avatar from "../components/Avatar";
 import Icon from "../components/Icon";
 import { PayQrDialog } from "../components/BankQr";
 import { formatVND } from "../utils/format";
+import { callName } from "../utils/callName";
 import { getDashboardSummary } from "../services/dashboardApi";
 import { createPayment } from "../services/billApi";
 import "../styles/overview.css";
@@ -116,7 +117,7 @@ export default function Dashboard() {
 
   const today = todayVN();
   const fundBalance = summary?.fundBalance ?? room.fundBalance;
-  const firstName = me?.fullName?.trim().split(/\s+/).pop() || "bạn";
+  const firstName = callName(me?.fullName);
   const collected = summary?.collected;
   const spent = summary?.spent;
   const bd = summary?.breakdown;
@@ -254,6 +255,7 @@ export default function Dashboard() {
               </span>
             </div>
           )}
+          {my && (my.mustPay > 0 || my.paid > 0) && <MyBreakdown my={my} closed={bill.closed} />}
           {bill?.latestTopup && (
             <p className="ov-topup">
               Đợt góp gần nhất: <b>{bill.latestTopup.name}</b> · {formatVND(bill.latestTopup.unitAmount)}/người
@@ -349,7 +351,7 @@ export default function Dashboard() {
                   <span key={m.userId} className={`ov-payer is-${m.state}`} title={`${m.fullName}: ${STATE[m.state]?.label}`}>
                     <Avatar user={m} size={30} />
                     <i aria-hidden="true">{STATE[m.state]?.icon}</i>
-                    <small>{m.isMe ? "Bạn" : m.fullName.split(" ").at(-1)}</small>
+                    <small>{m.isMe ? "Bạn" : callName(m.fullName, "?")}</small>
                   </span>
                 ))}
               </div>
@@ -430,5 +432,53 @@ function QuickText({ icon, title, hint }) {
       </span>
       <span className="ov-quick-arrow" aria-hidden="true">›</span>
     </>
+  );
+}
+
+// Thẻ "Tiền nhà của bạn": số phải đóng gồm những gì + mấy lần đóng gần nhất
+function MyBreakdown({ my, closed }) {
+  const minus = (v) => `−${formatVND(v)}`;
+  const lines = [];
+  const rentGross = my.rentDue + my.fundCreditShare;
+  if (rentGross > 0) lines.push({ label: closed ? "Tiền nhà" : "Tiền nhà (chưa chốt)", value: formatVND(rentGross) });
+  if (my.fundCreditShare > 0) lines.push({ label: "Trừ quỹ dư", value: minus(my.fundCreditShare), good: true });
+  if (my.topupDue > 0) lines.push({ label: "Góp sinh hoạt", value: formatVND(my.topupDue) });
+  if (my.carry > 0) lines.push({ label: "Dư tháng trước", value: minus(my.carry), good: true });
+  if (my.carry < 0) lines.push({ label: "Nợ tháng trước", value: formatVND(-my.carry) });
+
+  return (
+    <div className="ov-break">
+      {lines.length > 0 && (
+        <ul className="ov-lines">
+          {lines.map((l) => (
+            <li key={l.label} className={l.good ? "is-good" : ""}>
+              <span>{l.label}</span>
+              <b>{l.value}</b>
+            </li>
+          ))}
+          <li className="is-total">
+            <span>Phải đóng</span>
+            <b>{formatVND(my.mustPay)}</b>
+          </li>
+        </ul>
+      )}
+
+      {my.recent?.length > 0 && (
+        <div className="ov-recent">
+          <span className="ov-muted">Lần đóng gần đây</span>
+          <ul>
+            {my.recent.map((p, i) => (
+              <li key={`${p.at}-${i}`}>
+                <span className="ov-recent-date">{new Date(p.at).toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit" })}</span>
+                <b>{formatVND(p.amount)}</b>
+                <span className={`ov-recent-tag ${p.status === "CONFIRMED" ? "is-ok" : "is-wait"}`}>
+                  {p.status === "CONFIRMED" ? "Đã nhận" : "Chờ xác nhận"}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
   );
 }

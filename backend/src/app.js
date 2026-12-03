@@ -11,8 +11,10 @@ import { rateLimit, securityHeaders } from "./middleware/security.js";
 
 const app = express();
 
-// Chạy sau proxy (Render, Railway...) thì lấy đúng IP người dùng để giới hạn số lần gọi
-app.set("trust proxy", 1);
+// Chạy sau proxy (Render, Railway...) thì lấy đúng IP người dùng để giới hạn số lần gọi.
+// TRUST_PROXY = số lớp proxy đứng trước: chỉ Render = 1; Vercel chuyển tiếp /api sang Render = 2
+// (đặt sai thì mọi người dùng bị tính chung một IP của Vercel và khóa lẫn nhau).
+app.set("trust proxy", Number(process.env.TRUST_PROXY) || 1);
 app.disable("x-powered-by"); // không lộ là Express
 app.use(securityHeaders);
 

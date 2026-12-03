@@ -139,13 +139,15 @@ export async function getDashboardSummary(req, res) {
     return res.status(404).json({ message: "Bạn chưa ở trong phòng nào" });
   }
 
-  const room = await loadRoom(user.roomJoined, user._id);
+  // "Đã thu" và "sắp đến hạn" lấy từ kỳ thanh toán tháng này (trang Thanh toán).
+  // billSummary chỉ đọc nên chạy song song với loadRoom
+  const [room, bill] = await Promise.all([
+    loadRoom(user.roomJoined, user._id),
+    billSummary(user.roomJoined, user),
+  ]);
   if (!room) {
     return res.status(404).json({ message: "Không tìm thấy phòng" });
   }
-
-  // "Đã thu" và "sắp đến hạn" lấy từ kỳ thanh toán tháng này (trang Thanh toán)
-  const bill = await billSummary(room._id, user);
 
   const roomId = new mongoose.Types.ObjectId(String(room._id));
   const today = todayVN();
@@ -161,7 +163,8 @@ export async function getDashboardSummary(req, res) {
   const monday = new Date(d.getTime() - ((d.getUTCDay() + 6) % 7) * 86_400_000).toISOString().slice(0, 10);
   const sunday = new Date(new Date(`${monday}T00:00:00Z`).getTime() + 6 * 86_400_000).toISOString().slice(0, 10);
 
-  const [byCategory, prev, breakdown, myWeek, txs, doneDuties] = await Promise.all([
+  // Mọi truy vấn còn lại độc lập với nhau: chạy cùng một lượt
+  const [byCategory, prev, breakdown, myWeek, txs, doneDuties, spent, duties, hasItemBill, hasDuty] = await Promise.all([
     Expense.aggregate([
       { $match: { ...alive, date: { $gte: monthStart(month), $lt: monthStart(shift(month, 1)) } } },
       { $group: { _id: "$category", amount: { $sum: "$amount" } } },
@@ -184,6 +187,12 @@ export async function getDashboardSummary(req, res) {
       .limit(6)
       .populate("assignee", "fullName")
       .lean(),
+    monthSpent(room._id),
+    todayDuties(room._id),
+    isTreasurer && !bill.feeTotal
+      ? Bill.exists({ room: room._id, usesItems: true, "items.0": { $exists: true } })
+      : null,
+    isTreasurer ? Duty.exists({ room: room._id }) : null,
   ]);
 
   // Hoạt động gần đây: tiền vào / ra quỹ + việc trực đã làm xong, mới nhất trước
@@ -209,14 +218,13 @@ export async function getDashboardSummary(req, res) {
     .sort((a, b) => new Date(b.at) - new Date(a.at))
     .slice(0, 6);
 
-  const spent = await monthSpent(room._id);
   // Phòng mới: các bước thủ quỹ cần làm để bắt đầu dùng (trang Tổng quan hiện danh sách tới khi xong hết)
   const setup = isTreasurer
     ? {
         bank: Boolean(bill.treasurerBank?.account),
         members: room.listMember.length > 1,
-        rent: Boolean(bill.feeTotal) || (await Bill.exists({ room: room._id, usesItems: true, "items.0": { $exists: true } })) !== null,
-        duties: (await Duty.exists({ room: room._id })) !== null,
+        rent: Boolean(bill.feeTotal) || hasItemBill != null,
+        duties: hasDuty != null,
       }
     : null;
   return res.json({
@@ -246,7 +254,7 @@ export async function getDashboardSummary(req, res) {
       treasurerBank: bill.treasurerBank || null,
     },
     dueSoon: bill.dueSoon,
-    duties: await todayDuties(room._id),
+    duties,
     myWeek: { monday, days: myWeek.map((x) => ({ date: x.date, title: x.title, status: x.status })) },
     activity,
   });

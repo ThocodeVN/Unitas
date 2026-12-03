@@ -60,7 +60,8 @@
 }
 
 /* ---------- Bảng thông báo ---------- */
-.db-app .nb-pop {
+/* .db-pop.nb-pop: cao hơn quy tắc .db-pop chung (dashboardShell.css được nạp sau file này) */
+.db-app .db-pop.nb-pop {
   width: 380px;
 }
 
@@ -315,7 +316,7 @@
 }
 
 @media (max-width: 480px) {
-  .db-app .nb-pop {
+  .db-app .db-pop.nb-pop {
     position: fixed;
     top: 68px;
     right: 12px;

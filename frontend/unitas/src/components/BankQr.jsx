@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import QRCode from "qrcode";
+import { toQrDataURL } from "../utils/qr";
 import { Shell, Field, Footer } from "./ProfileDialogs";
 import { updateProfile } from "../services/profileApi";
 import { BANKS, bankByBin, buildVietQR, toHolderName } from "../utils/vietqr";
@@ -17,7 +17,7 @@ export function VietQrImage({ bank, amount, note, size = 260 }) {
   useEffect(() => {
     if (!payload) return undefined;
     let alive = true;
-    QRCode.toDataURL(payload, { width: 640, margin: 2, errorCorrectionLevel: "M", color: { dark: "#111111", light: "#ffffff" } })
+    toQrDataURL(payload, { width: 640, margin: 2, errorCorrectionLevel: "M", color: { dark: "#111111", light: "#ffffff" } })
       .then((src) => alive && setQr({ payload, src }))
       .catch(() => alive && setQr({ payload, src: "" }));
     return () => {
@@ -94,7 +94,7 @@ export function BankAccountDialog({ user, onSaved, onClose }) {
   };
 
   const download = async () => {
-    const src = await QRCode.toDataURL(buildVietQR({ bin: form.bin, account }), { width: 1024, margin: 3 });
+    const src = await toQrDataURL(buildVietQR({ bin: form.bin, account }), { width: 1024, margin: 3 });
     const a = document.createElement("a");
     a.href = src;
     a.download = `ma-qr-${account}.png`;

@@ -525,7 +525,23 @@ export async function billSummary(roomId, viewer, period = currentPeriod()) {
     })),
     my: (() => {
       const me = view.members.find((m) => m.isMe);
-      return me ? { mustPay: me.mustPay, remaining: me.remaining, pending: me.pending, paid: me.paid, creditNext: me.creditNext } : null;
+      if (!me) return null;
+      return {
+        mustPay: me.mustPay,
+        remaining: me.remaining,
+        pending: me.pending,
+        paid: me.paid,
+        creditNext: me.creditNext,
+        // Các dòng tạo nên số phải đóng + 3 lần đóng gần nhất (thẻ "Tiền nhà của bạn" ở Tổng quan)
+        rentDue: me.rentDue || 0,
+        fundCreditShare: me.fundCreditShare || 0,
+        topupDue: me.topupDue || 0,
+        carry: me.carry || 0,
+        recent: view.payments
+          .filter((p) => same(p.user._id, me.userId) && p.status !== "REJECTED")
+          .slice(0, 3)
+          .map((p) => ({ amount: p.amount, status: p.status, at: p.resolvedAt || p.createdAt })),
+      };
     })(),
     latestTopup: (() => {
       const t = view.fees.filter((f) => f.topup).at(-1);
