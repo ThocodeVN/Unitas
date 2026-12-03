@@ -1028,7 +1028,7 @@
   font-size: 10px;
 }
 
-@media (prefers-color-scheme: dark) {
+:root.theme-dark {
   .cf-approval-note {
     border-color: #4d421b;
     background: #26210f;
@@ -1289,7 +1289,7 @@
 .cf-reconcile-diff.is-ok { color: #247b58; }
 .cf-reconcile-diff.is-bad { color: #a9463d; }
 
-@media (prefers-color-scheme: dark) {
+:root.theme-dark {
   .cf-reconcile-diff.is-ok { color: #6ac395; }
   .cf-reconcile-diff.is-bad { color: #e08a80; }
 }
@@ -1526,7 +1526,7 @@
   }
 }
 
-@media (prefers-color-scheme: dark) {
+:root.theme-dark {
   .cf-split-bar i + i {
     border-left-color: #18181a;
   }

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import Avatar from "./Avatar";
 import { updateProfile, changePassword } from "../services/profileApi";
+import { passwordProblem } from "../utils/passwordPolicy";
 import "../styles/profileDialogs.css";
 
 // Cùng quy tắc với backend (authController)
@@ -256,7 +257,8 @@ export function PasswordDialog({ user, onSaved, onClose }) {
   const validate = () => {
     const e = {};
     if (needCurrent && !form.current) e.current = "Vui lòng nhập mật khẩu hiện tại";
-    if (form.next.length < 8) e.next = "Mật khẩu mới tối thiểu 8 ký tự";
+    const weak = passwordProblem(form.next, user);
+    if (weak) e.next = weak;
     else if (needCurrent && form.next === form.current)
       e.next = "Mật khẩu mới phải khác mật khẩu hiện tại";
     if (form.confirm !== form.next) e.confirm = "Mật khẩu nhập lại không khớp";
@@ -280,7 +282,7 @@ export function PasswordDialog({ user, onSaved, onClose }) {
       onSaved({ hasPassword: true });
     } catch (err) {
       if (/hiện tại/i.test(err.message)) setErrors({ current: err.message });
-      else if (/khác/i.test(err.message)) setErrors({ next: err.message });
+      else if (/khác|phổ biến|chứa|tối thiểu|tối đa/i.test(err.message)) setErrors({ next: err.message });
       else setError(err.message);
     } finally {
       setBusy(false);
@@ -318,7 +320,7 @@ export function PasswordDialog({ user, onSaved, onClose }) {
       title={needCurrent ? "Đổi mật khẩu" : "Đặt mật khẩu"}
       subtitle={
         needCurrent
-          ? "Dùng ít nhất 8 ký tự và không trùng mật khẩu cũ."
+          ? "8–64 ký tự, khác mật khẩu cũ, không dùng mật khẩu phổ biến hay tên của bạn. Đổi xong, các máy khác sẽ bị đăng xuất."
           : "Bạn đang đăng nhập bằng Google. Đặt mật khẩu để đăng nhập được bằng email."
       }
       busy={busy}

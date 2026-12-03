@@ -111,13 +111,18 @@ function computeDues(bill, memberIds) {
   const totals = buildShares(sharedTotal, weights);
   const alloc = allocateFees(shared.map((i) => ({ id: String(i._id), amount: i.amount })), totals);
 
+  // Dùng quỹ dư trừ tiền nhà: chia số trừ theo đúng cách chia khoản chung, không quá phần chung
+  const credit = Math.min(Math.max(0, bill.fundCredit?.amount || 0), sharedTotal);
+  const creditShares = credit ? buildShares(credit, totals.some((t) => t > 0) ? totals : weights) : [];
+
   const result = {};
   memberIds.forEach((id, index) => {
     const perFee = {};
     for (const item of items) {
       perFee[String(item._id)] = item.perPerson ? item.amount : alloc[String(item._id)]?.[index] ?? 0;
     }
-    result[id] = { perFee, due: sum(Object.values(perFee)) };
+    const creditShare = creditShares[index] || 0;
+    result[id] = { perFee, creditShare, due: sum(Object.values(perFee)) - creditShare };
   });
   return result;
 }
@@ -129,7 +134,7 @@ const obligatedIds = (bill, currentIds) =>
 // Khoản tiền nhà (thủ quỹ đặt, phải chốt) và các đợt góp quỹ sinh hoạt (có hiệu lực ngay)
 const rentItems = (bill) => (bill.items || []).filter((i) => !i.topup);
 const topupItems = (bill) => (bill.items || []).filter((i) => i.topup);
-const rentPart = (bill) => ({ items: rentItems(bill), splitMode: bill.splitMode, shares: bill.shares || [] });
+const rentPart = (bill) => ({ items: rentItems(bill), splitMode: bill.splitMode, shares: bill.shares || [], fundCredit: bill.fundCredit });
 const inTopup = (item, id) => (item.members || []).some((m) => same(m, id));
 
 // Nghĩa vụ đã phát sinh của kỳ -> { [userId]: số tiền }:
@@ -255,17 +260,21 @@ async function landlordView(bill) {
 // Tiền nhà đang giữ (đã thu nhưng chưa trả chủ nhà) của kỳ này và kỳ trước
 async function rentHeld(roomId) {
   const cur = currentPeriod();
-  const bills = await Bill.find({ room: roomId, usesItems: true, closedAt: { $ne: null }, period: { $in: [shiftPeriod(cur, -1), cur] } });
+  const bills = await Bill.find({ room: roomId, usesItems: true, period: { $in: [shiftPeriod(cur, -1), cur] } });
   let held = 0;
   for (const b of bills) {
     // Đã trả chủ nhà (kể cả thủ quỹ ứng tiền túi: khoản đó tính vào "quỹ giữ hộ thành viên")
     if (await landlordView(b)) continue;
+    // Phần quỹ dư đã dùng để trừ tiền nhà: giữ lại để đủ trả chủ nhà (kể cả kỳ chưa chốt)
+    held += b.fundCredit?.amount || 0;
+    if (!b.closedAt) continue;
     const ids = b.snapshot?.members?.map((m) => String(m.user)) || [];
     const dues = computeDues(rentPart(b), ids);
-    // Tiền mỗi người đóng trừ vào phần tiền nhà của người đó trước, phần còn lại mới là góp sinh hoạt
+    // Tiền mỗi người đóng trừ vào các đợt góp sinh hoạt trước (thường đóng giữa tháng), phần còn lại mới là tiền nhà
     for (const id of ids) {
       const paid = sum(b.payments.filter((p) => p.status === "CONFIRMED" && same(p.user, id)), (p) => p.amount);
-      held += Math.min(paid, dues[id].due);
+      const topupDue = sum(topupItems(b).filter((t) => inTopup(t, id)), (t) => t.amount);
+      held += Math.min(Math.max(0, paid - topupDue), dues[id].due);
     }
   }
   return held;
@@ -325,7 +334,8 @@ async function buildView(bill, viewer) {
       const rentDue = rentDues[id]?.due ?? 0;
       const topupDue = sum(topups.filter((t) => inTopup(t, id)), (t) => t.amount);
       // Chưa chốt: tiền nhà mới là dự kiến, chỉ đợt góp là phải đóng
-      return [id, { perFee, rentDue, topupDue, due: (closed ? rentDue : 0) + topupDue, preview: rentDue + topupDue }];
+      const creditShare = rentDues[id]?.creditShare ?? 0;
+      return [id, { perFee, rentDue, topupDue, creditShare, due: (closed ? rentDue : 0) + topupDue, preview: rentDue + topupDue }];
     }),
   );
   const carry = legacy ? {} : await carryBefore(bill.room, bill.period);
@@ -364,12 +374,23 @@ async function buildView(bill, viewer) {
     const paid = paidOf(id, "CONFIRMED");
     const pending = paidOf(id, "PENDING");
     const mustPay = Math.max(0, due - c);
-    // Thứ tự trừ tiền: nợ cũ -> tiền nhà -> các đợt góp (chưa chốt thì tiền nhà chưa tính)
-    const lines = [
+    // Thứ tự trừ tiền: nợ cũ -> các đợt góp (thường đóng trước, giữa tháng) -> tiền nhà (chưa chốt thì chưa tính).
+    // Phần được trừ từ quỹ dư chỉ dùng cho tiền nhà.
+    const preLines = [
       ...(c < 0 ? [{ id: "carry", amount: -c }] : []),
-      ...fees.map((f) => ({ id: f.id, amount: !f.topup && !closed ? 0 : dues[id]?.perFee[f.id] ?? 0 })),
+      ...fees.filter((f) => f.topup).map((f) => ({ id: f.id, amount: dues[id]?.perFee[f.id] ?? 0 })),
     ];
-    const status = lineStatuses(lines, paid + Math.max(0, c), pending);
+    const rentLines = fees.filter((f) => !f.topup).map((f) => ({ id: f.id, amount: closed ? dues[id]?.perFee[f.id] ?? 0 : 0 }));
+    const preTotal = sum(preLines, (l) => l.amount);
+    const conf = paid + Math.max(0, c);
+    const status = {
+      ...lineStatuses(preLines, conf, pending),
+      ...lineStatuses(
+        rentLines,
+        Math.max(0, conf - preTotal) + (closed ? dues[id]?.creditShare ?? 0 : 0),
+        Math.max(0, pending - Math.max(0, preTotal - conf)),
+      ),
+    };
     return {
       userId: m._id,
       fullName: m.fullName,
@@ -379,6 +400,7 @@ async function buildView(bill, viewer) {
       isMe: same(m._id, viewer?._id),
       due, // phần đã thành nghĩa vụ của tháng này
       rentDue: dues[id]?.rentDue ?? 0,
+      fundCreditShare: dues[id]?.creditShare ?? 0, // phần tiền nhà được trừ từ quỹ dư
       topupDue: dues[id]?.topupDue ?? 0,
       // Dự kiến cả tháng (kể cả tiền nhà chưa chốt), đã trừ tiền dư / cộng nợ tháng trước
       previewMustPay: Math.max(0, (dues[id]?.preview ?? 0) - c),
@@ -434,6 +456,8 @@ async function buildView(bill, viewer) {
     feeTotal,
     rentTotal,
     topupTotal,
+    // Quỹ dư đã dùng để trừ tiền nhà kỳ này
+    fundCredit: !legacy && bill.fundCredit?.amount ? { amount: bill.fundCredit.amount, at: bill.fundCredit.at, byName: bill.fundCredit.byName || "Thủ quỹ" } : null,
     sharedTotal,
     landlord: legacy ? null : await landlordView(bill),
     living: await livingView(bill.room),
@@ -1210,6 +1234,59 @@ export async function createTopup(req, res) {
     actor: req.user._id,
   });
   return res.status(201).json({ bill: await buildView(bill, req.user) });
+}
+
+// PUT /api/finance/bills/:period/fund-credit { amount } -> { bill }
+// Thủ quỹ dùng quỹ dư (quỹ sinh hoạt còn) để trừ bớt tiền nhà kỳ này. amount = 0 là bỏ trừ.
+// Tiền thật không di chuyển: mọi người đóng ít đi, lúc trả chủ nhà phần thiếu lấy từ quỹ dư.
+export async function saveFundCredit(req, res) {
+  if (!requireRoom(req, res, true)) return;
+  const period = readPeriod(req, res);
+  if (!period) return;
+  const amount = Number(req.body?.amount);
+  if (!Number.isInteger(amount) || amount < 0) return res.status(400).json({ message: "Số tiền trừ không hợp lệ" });
+
+  const bill = await getOrCreateBill(req.user.roomJoined, period);
+  if (!bill.usesItems) return res.status(400).json({ message: "Kỳ cũ chưa chuyển sang cách mới, hãy gộp kỳ trước" });
+  if (await landlordView(bill)) return res.status(409).json({ message: "Kỳ này đã trả chủ nhà rồi, không trừ thêm được" });
+  const shared = sum(rentItems(bill).filter((i) => !i.perPerson), (i) => i.amount);
+  if (amount > shared) {
+    return res.status(400).json({ message: `Chỉ trừ được tối đa bằng phần tiền nhà chung (${vnd(shared)})` });
+  }
+  // Được dùng: quỹ sinh hoạt còn + số đang trừ của chính kỳ này (số đó đang được giữ riêng)
+  const living = await livingView(bill.room);
+  const current = bill.fundCredit?.amount || 0;
+  const available = Math.max(0, (living?.balance ?? 0) + current);
+  if (amount > available) {
+    return res.status(400).json({ message: `Quỹ dư hiện chỉ dùng được ${vnd(available)}` });
+  }
+  if (amount === current) return res.json({ bill: await buildView(bill, req.user) });
+
+  const before = await buildView(bill, req.user);
+  bill.fundCredit = { amount, at: new Date(), byName: req.user.fullName };
+  if (bill.closedAt) {
+    bill.changes.push({
+      by: req.user._id,
+      byName: req.user.fullName,
+      reason: amount ? "Dùng quỹ dư trừ tiền nhà" : "Bỏ trừ quỹ dư vào tiền nhà",
+      from: before.rentTotal - current,
+      to: before.rentTotal - amount,
+      summary: amount ? `Trừ ${vnd(amount)} từ quỹ dư vào tiền nhà` : `Bỏ trừ ${vnd(current)} quỹ dư`,
+    });
+  }
+  await bill.save();
+  const fresh = await buildView(bill, req.user);
+  const per = fresh.members.length ? Math.round(amount / fresh.members.length) : 0;
+  await notifyRoom(bill.room, {
+    type: "FUND",
+    message: amount
+      ? `Thủ quỹ ${req.user.fullName} dùng ${vnd(amount)} quỹ dư để giảm tiền nhà ${periodLabel(period)} (mỗi người bớt khoảng ${vnd(per)})`
+      : `Thủ quỹ ${req.user.fullName} bỏ trừ quỹ dư vào tiền nhà ${periodLabel(period)}`,
+    self: amount ? `Bạn đã dùng ${vnd(amount)} quỹ dư để giảm tiền nhà ${periodLabel(period)}` : `Bạn đã bỏ trừ quỹ dư vào tiền nhà ${periodLabel(period)}`,
+    link: "/thanh-toan",
+    actor: req.user._id,
+  });
+  return res.json({ bill: fresh });
 }
 
 // DELETE /api/finance/bills/:period/topups/:itemId { reason } -> { bill }

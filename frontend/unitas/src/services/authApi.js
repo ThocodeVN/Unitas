@@ -17,8 +17,16 @@ async function post(path, body) {
 export const login = ({ email, password }) =>
   post("/auth/login", { email, password });
 
+// Đăng ký: máy chủ chưa tạo tài khoản mà gửi mã 6 số về email -> { pending, email, wait }
 export const register = ({ name, email, phone, username, password }) =>
   post("/auth/register", { name, email, phone, username, password });
+
+// Nhập đúng mã thì tài khoản mới được tạo và đăng nhập luôn (cookie)
+export const verifyRegister = ({ email, code }) =>
+  post("/auth/register/verify", { email, code });
+
+export const resendRegisterCode = (email) =>
+  post("/auth/register/resend", { email });
 
 // Đăng nhập Google / Facebook: chuyển hướng sang route OAuth của backend
 export const socialLogin = (provider) => {

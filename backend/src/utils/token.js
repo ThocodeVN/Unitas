@@ -8,8 +8,9 @@ export const cookieOptions = {
   sameSite: isProd ? "none" : "lax",
 };
 
+// at: lúc cấp tính bằng mili-giây (iat chỉ tới giây), để so chính xác với lần đổi mật khẩu
 export const signToken = (userId) =>
-  jwt.sign({ id: userId }, process.env.JWT_SECRET, { expiresIn: "7d" });
+  jwt.sign({ id: userId, at: Date.now() }, process.env.JWT_SECRET, { expiresIn: "7d" });
 
 // Gắn cookie đăng nhập vào response và trả về token
 export const setAuthCookie = (res, userId) => {

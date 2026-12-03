@@ -119,6 +119,7 @@ export default function ForgotPassword() {
           name="email"
           label="Email"
           type="email"
+          icon="mail"
           autoComplete="email"
           placeholder="ten@email.com"
           value={values.email}

@@ -669,6 +669,8 @@
   max-width: calc(100vw - 32px);
   overflow: hidden;
   background: #1a1a1a;
+  /* Bảng luôn nền tối: đặt màu chữ ở đây để nút (color: inherit) không lấy chữ đen của giao diện sáng */
+  color: #e5e5e5;
   border: 1px solid #2f2f2f;
   border-radius: 16px;
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
@@ -798,6 +800,160 @@
   margin-left: auto;
   padding: 2px 8px;
   font-size: 11px;
+}
+
+/* Vai trò · tên phòng */
+.um-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+.um-meta .um-role {
+  margin-top: 0;
+}
+.um-room {
+  color: #d6d6d2;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* Mục có dòng phụ (hồ sơ, tài khoản nhận tiền) */
+.um-item-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.um-item-text small {
+  overflow: hidden;
+  color: #8a8a8a;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.um-item-text small.is-warn {
+  color: #f5c84a;
+  white-space: normal;
+}
+
+/* Giao diện: Theo máy / Sáng / Tối */
+.um-theme {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 8px 6px 12px;
+  color: #e5e5e5;
+  font-size: 14px;
+}
+.um-theme > span {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.um-theme svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  color: #9a9a9a;
+}
+.um-seg {
+  display: flex;
+  padding: 3px;
+  border-radius: 10px;
+  background: #111;
+}
+.um-seg button {
+  padding: 5px 9px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #9a9a9a;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.um-seg button.is-on {
+  background: #2c2c2c;
+  color: #fff;
+}
+.um-seg button:focus-visible {
+  outline: 2px solid #f5b800;
+  outline-offset: 1px;
+}
+
+.um-scrim {
+  display: none;
+}
+
+/* Điện thoại: mở dạng tấm trượt từ dưới lên, kín chiều ngang */
+@media (max-width: 560px) {
+  .um-name,
+  .um-chevron {
+    display: none;
+  }
+  .um-trigger {
+    padding: 3px;
+  }
+  .um-scrim {
+    position: fixed;
+    inset: 0;
+    z-index: 39;
+    display: block;
+    border: 0;
+    background: rgb(0 0 0 / 55%);
+  }
+  .um-panel {
+    position: fixed;
+    top: auto;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    max-width: none;
+    max-height: 88vh;
+    overflow-y: auto;
+    border-width: 1px 0 0;
+    border-radius: 20px 20px 0 0;
+    padding-bottom: env(safe-area-inset-bottom);
+    transform-origin: bottom center;
+    animation: um-sheet 0.2s ease-out;
+  }
+  .um-panel::before {
+    position: absolute;
+    top: 8px;
+    left: 50%;
+    width: 40px;
+    height: 4px;
+    border-radius: 999px;
+    background: #4a4a4a;
+    content: "";
+    transform: translateX(-50%);
+  }
+  .um-item {
+    padding: 13px 12px;
+  }
+  /* backdrop-filter của thanh đầu trang làm position: fixed bám theo thanh thay vì màn hình:
+     tắt khi bảng đang mở để tấm trượt nằm đúng đáy màn hình */
+  .db-app .db-top:has(.um-panel) {
+    background: var(--db-bg);
+    backdrop-filter: none;
+  }
+}
+@keyframes um-sheet {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .um-panel {
+    animation: none;
+  }
 }
 
 /* ---------- Hộp thoại đổi ảnh đại diện ---------- */

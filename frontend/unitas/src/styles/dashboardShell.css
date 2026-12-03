@@ -751,7 +751,7 @@
   color: var(--db-muted);
 }
 
-@media (prefers-color-scheme: dark) {
+:root.theme-dark {
   .db-app {
     --db-ink: #f4f4f2;
     --db-bg: #0b0b0b;

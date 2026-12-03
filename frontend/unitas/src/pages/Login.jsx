@@ -57,6 +57,7 @@ export default function Login() {
         name="email"
         label="Email"
         type="email"
+        icon="mail"
         autoComplete="email"
         placeholder="ten@email.com"
         value={values.email}
@@ -68,6 +69,7 @@ export default function Login() {
         name="password"
         label="Mật khẩu"
         type="password"
+        icon="lock"
         autoComplete="current-password"
         placeholder="Nhập mật khẩu"
         value={values.password}

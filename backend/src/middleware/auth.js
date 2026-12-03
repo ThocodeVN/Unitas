@@ -13,9 +13,15 @@ export const protect = async (req, res, next) => {
 
   try {
     const payload = jwt.verify(token, process.env.JWT_SECRET);
-    const user = await User.findById(payload.id);
+    const user = await User.findById(payload.id).select("+passwordChangedAt");
     if (!user) {
       return res.status(401).json({ message: "Tài khoản không tồn tại" });
+    }
+    // Phiên cấp trước lần đổi mật khẩu gần nhất thì không dùng được nữa.
+    // Token mới có "at" (mili-giây); token cũ chỉ có iat (giây)
+    const issuedAt = typeof payload.at === "number" ? payload.at : payload.iat * 1000;
+    if (user.passwordChangedAt && issuedAt < user.passwordChangedAt.getTime()) {
+      return res.status(401).json({ message: "Mật khẩu đã được đổi, vui lòng đăng nhập lại" });
     }
     req.user = user;
     next();

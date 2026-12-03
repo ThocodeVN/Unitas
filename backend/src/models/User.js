@@ -40,6 +40,8 @@ const userSchema = new mongoose.Schema(
     facebookId: { type: String, unique: true, sparse: true },
     resetPasswordToken: { type: String, select: false },
     resetPasswordExpires: { type: Date, select: false },
+    // Lần đổi / đặt lại mật khẩu gần nhất: phiên đăng nhập cấp trước thời điểm này bị từ chối (middleware/auth.js)
+    passwordChangedAt: { type: Date, select: false },
 
     // Phòng đang ở (mỗi người một phòng)
     roomJoined: {
@@ -62,6 +64,7 @@ userSchema.set("toJSON", {
     delete ret.password;
     delete ret.resetPasswordToken;
     delete ret.resetPasswordExpires;
+    delete ret.passwordChangedAt;
     delete ret.__v;
     return ret;
   },
