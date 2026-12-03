@@ -1,0 +1,170 @@
+/* Gợi ý cài app (PWA) + báo mất mạng. Dùng màu chung của khung dashboard (--db-*) nên tự theo sáng/tối. */
+
+.db-app .pwa-banner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 16px;
+  padding: 12px 10px 12px 12px;
+  border: 1px solid var(--db-line);
+  border-radius: 16px;
+  background: var(--db-card);
+  box-shadow: var(--db-shadow);
+}
+
+.db-app .pwa-banner-logo {
+  flex: none;
+  width: 42px;
+  height: 42px;
+  border-radius: 11px;
+}
+
+.db-app .pwa-banner-text {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  line-height: 1.35;
+}
+
+.db-app .pwa-banner-text strong {
+  font-size: 14px;
+}
+
+.db-app .pwa-banner-text span {
+  color: var(--db-muted);
+  font-size: 12.5px;
+}
+
+.db-app .pwa-banner .db-btn {
+  flex: none;
+  white-space: nowrap;
+}
+
+.db-app .pwa-banner-close {
+  display: grid;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--db-muted);
+  cursor: pointer;
+}
+
+.db-app .pwa-banner-close:hover {
+  background: var(--db-field);
+}
+
+.db-app .pwa-banner-close svg {
+  width: 18px;
+  height: 18px;
+}
+
+/* Màn hẹp: chữ một hàng, nút xuống dưới cho dễ bấm */
+@media (max-width: 420px) {
+  .db-app .pwa-banner {
+    flex-wrap: wrap;
+  }
+
+  .db-app .pwa-banner-text {
+    flex-basis: calc(100% - 100px);
+  }
+
+  .db-app .pwa-banner .db-btn {
+    width: 100%;
+    order: 4;
+  }
+}
+
+.db-app .pwa-offline {
+  margin: 0 0 14px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: #fff4d6;
+  color: #6b4e00;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+:root.theme-dark .db-app .pwa-offline {
+  background: #2e2510;
+  color: #f3d27a;
+}
+
+/* Màn "Không kết nối được" (trang Home, nền tối giống màn Đang tải) */
+.pwa-conn {
+  padding: 16px;
+}
+
+.pwa-conn .db-card {
+  width: 100%;
+  max-width: 420px;
+  text-align: center;
+}
+
+.pwa-conn .db-card-title {
+  color: #fff;
+}
+
+/* Hướng dẫn cài trên iPhone */
+/* .db-dialog mặc định nền tối cố định: hộp này theo màu sáng/tối của khung app cho dễ đọc */
+.db-app .pwa-guide {
+  max-width: 400px;
+  border-color: var(--db-line);
+  background: var(--db-card);
+  color: var(--db-ink);
+}
+
+.db-app .pwa-steps {
+  display: grid;
+  gap: 12px;
+  margin: 4px 0 12px;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.db-app .pwa-steps li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.db-app .pwa-step-ico {
+  display: grid;
+  flex: none;
+  width: 38px;
+  height: 38px;
+  place-items: center;
+  border-radius: 10px;
+  background: var(--db-field);
+  color: #0a84ff;
+}
+
+.db-app .pwa-step-ico svg {
+  width: 21px;
+  height: 21px;
+}
+
+.db-app .pwa-step-ico--logo {
+  background: none;
+}
+
+.db-app .pwa-step-ico--logo img {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+}
+
+.db-app .pwa-note {
+  margin: 0 0 4px;
+  color: var(--db-muted);
+  font-size: 12.5px;
+  line-height: 1.5;
+}

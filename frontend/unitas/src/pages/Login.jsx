@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import Field from "../components/Field";
 import { validateLogin } from "../utils/validators";
@@ -18,13 +18,23 @@ const SOCIAL_ERRORS = {
 
 export default function Login() {
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [values, setValues] = useState({ email: "", password: "" });
   const [errors, setErrors] = useState({});
   const [serverError, setServerError] = useState(
     SOCIAL_ERRORS[searchParams.get("error")] || "",
   );
   const [loading, setLoading] = useState(false);
+
+  // Đã đọc mã lỗi thì xóa "?error=..." khỏi địa chỉ: tải lại trang không hiện lại lỗi cũ
+  useEffect(() => {
+    if (searchParams.has("error")) {
+      setSearchParams((p) => {
+        p.delete("error");
+        return p;
+      }, { replace: true });
+    }
+  }, [searchParams, setSearchParams]);
 
   const change = (e) => {
     const { name, value } = e.target;

@@ -22,10 +22,10 @@ services:
         generateValue: true
       - key: MONGO_URI
         sync: false
-      # Địa chỉ web trên Vercel, ví dụ https://unitas-sigma.vercel.app
+      # Địa chỉ web trên Vercel, ví dụ https://unitas-ruddy.vercel.app
       - key: CLIENT_URL
         sync: false
-      # = CLIENT_URL + /api, ví dụ https://unitas-sigma.vercel.app/api
+      # = CLIENT_URL + /api, ví dụ https://unitas-ruddy.vercel.app/api
       - key: PUBLIC_API_URL
         sync: false
       - key: MAIL_USER

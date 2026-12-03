@@ -18,9 +18,11 @@ app.set("trust proxy", Number(process.env.TRUST_PROXY) || 1);
 app.disable("x-powered-by"); // không lộ là Express
 app.use(securityHeaders);
 
+// Chỉ cho đúng địa chỉ web của mình (CLIENT_URL) gọi API kèm cookie.
+// Không thêm địa chỉ khác "cho tiện": ai chiếm được địa chỉ đó sẽ đọc được dữ liệu của người đang đăng nhập.
 app.use(
   cors({
-    origin: [process.env.CLIENT_URL, "https://unitas-sigma.vercel.app"],
+    origin: process.env.CLIENT_URL,
     credentials: true,
   }),
 );
