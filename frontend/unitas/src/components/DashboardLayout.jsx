@@ -2,6 +2,7 @@ import { Suspense, useState } from "react";
 import { Outlet, useLocation } from "react-router-dom";
 import AccountMenu from "./UserMenu";
 import Icon from "./Icon";
+import { InstallBanner, OfflineBanner } from "./InstallApp";
 import NotificationBell from "./NotificationBell";
 import Sidebar from "./Sidebar";
 import { findTitle } from "../utils/nav";
@@ -59,6 +60,8 @@ export default function DashboardLayout({
         </header>
 
         <main className="db-view">
+          <OfflineBanner />
+          <InstallBanner />
           {/* Trang được tải theo nhu cầu: trong lúc tải vẫn giữ menu và thanh trên */}
           <Suspense fallback={<div className="db-page-loading" role="status" aria-live="polite">Đang tải…</div>}>
             <Outlet

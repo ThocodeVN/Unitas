@@ -41,6 +41,7 @@ export default function Home() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [attempt, setAttempt] = useState(0);
+  const [connError, setConnError] = useState(false);
 
   useEffect(() => {
     captureInviteCode();
@@ -50,9 +51,16 @@ export default function Home() {
       let me;
       try {
         me = await getMe();
-      } catch {
-        // Chưa đăng nhập hoặc phiên đã hết hạn
-        if (alive) navigate("/login", { replace: true });
+      } catch (err) {
+        if (!alive) return;
+        if (err.status === 401) {
+          // Chưa đăng nhập hoặc phiên đã hết hạn
+          navigate("/login", { replace: true });
+        } else {
+          // Mất mạng / máy chủ lỗi: giữ nguyên đăng nhập, cho thử lại
+          setConnError(true);
+          setLoading(false);
+        }
         return;
       }
 
@@ -86,9 +94,22 @@ export default function Home() {
 
   const retry = () => {
     setError(null);
+    setConnError(false);
     setLoading(true);
     setAttempt((n) => n + 1);
   };
+
+  // Có mạng lại thì tự thử lại
+  useEffect(() => {
+    if (!connError) return undefined;
+    const again = () => {
+      setConnError(false);
+      setLoading(true);
+      setAttempt((n) => n + 1);
+    };
+    window.addEventListener("online", again);
+    return () => window.removeEventListener("online", again);
+  }, [connError]);
 
   const handleLogout = async () => {
     try {
@@ -109,6 +130,24 @@ export default function Home() {
     setPending(null);
     navigate("/", { replace: true });
   };
+
+  if (connError) {
+    return (
+      <div className="db-page db-center pwa-conn">
+        <div className="db-card db-pending">
+          <h1 className="db-card-title db-card-title--lg">Không kết nối được</h1>
+          <p className="db-card-sub">
+            {navigator.onLine
+              ? "Máy chủ đang khởi động hoặc tạm lỗi. Đợi vài giây rồi thử lại."
+              : "Điện thoại đang mất mạng. Có mạng lại, Unitas sẽ tự tải tiếp."}
+          </p>
+          <button className="db-btn" type="button" onClick={retry}>
+            Thử lại
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   if (loading || !user) {
     return <div className="db-page db-center">Đang tải…</div>;

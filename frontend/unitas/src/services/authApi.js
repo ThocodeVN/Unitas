@@ -45,6 +45,11 @@ export const logout = () => post("/auth/logout", {});
 export const getMe = async () => {
   const res = await fetch(`${BASE_URL}/auth/me`, { credentials: "include" });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.message || "Chưa đăng nhập");
+  if (!res.ok) {
+    // Kèm mã lỗi: chỉ 401 mới là "chưa đăng nhập"; lỗi máy chủ / mất mạng thì không đẩy ra trang đăng nhập
+    const err = new Error(data.message || "Chưa đăng nhập");
+    err.status = res.status;
+    throw err;
+  }
   return data.user;
 };

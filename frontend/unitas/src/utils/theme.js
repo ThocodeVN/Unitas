@@ -24,6 +24,9 @@ function apply(pref) {
   const dark = pref === "dark" || (pref === "system" && Boolean(media?.matches));
   document.documentElement.classList.toggle("theme-dark", dark);
   document.documentElement.style.colorScheme = dark ? "dark" : "light";
+  // Màu thanh trạng thái điện thoại khi mở như app (khớp nền --db-bg)
+  const bar = document.querySelector('meta[name="theme-color"]');
+  if (bar) bar.content = dark ? "#0b0b0b" : "#f4f4f1";
 }
 
 export function setTheme(pref) {

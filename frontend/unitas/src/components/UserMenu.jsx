@@ -6,6 +6,7 @@ import { ProfileDialog, PasswordDialog } from "./ProfileDialogs";
 import { BankAccountDialog } from "./BankQr";
 import { bankByBin } from "../utils/vietqr";
 import { THEMES, getTheme, setTheme } from "../utils/theme";
+import { useInstallAction } from "./InstallApp";
 
 const ROLE_LABEL = { TREASURER: "Thủ quỹ", MEMBER: "Thành viên" };
 
@@ -56,6 +57,12 @@ const ThemeIcon = () => (
     <path d="M12 4a8 8 0 0 0 0 16z" fill="currentColor" stroke="none" />
   </svg>
 );
+const PhoneIcon = () => (
+  <svg {...svgProps}>
+    <rect x="7" y="3" width="10" height="18" rx="2.5" />
+    <path d="M11 18h2" />
+  </svg>
+);
 const LogoutIcon = () => (
   <svg {...svgProps}>
     <path d="M10 5H6v14h4" />
@@ -70,6 +77,7 @@ export default function UserMenu({ user, role, roomName, onLogout, onUserChange 
   const [dialog, setDialog] = useState(null); // "avatar" | "profile" | "password"
   const [busy, setBusy] = useState(false);
   const ref = useRef(null);
+  const { mode: installMode, install, guideEl: installGuide } = useInstallAction();
 
   useEffect(() => {
     if (!open) return undefined;
@@ -175,6 +183,23 @@ export default function UserMenu({ user, role, roomName, onLogout, onUserChange 
               <button type="button" className="um-item" role="menuitem" onClick={() => openDialog("password")}>
                 <LockIcon /> Đổi mật khẩu
               </button>
+              {installMode && (
+                <button
+                  type="button"
+                  className="um-item"
+                  role="menuitem"
+                  onClick={() => {
+                    setOpen(false);
+                    install();
+                  }}
+                >
+                  <PhoneIcon />
+                  <span className="um-item-text">
+                    Cài app lên máy
+                    <small>Mở Unitas từ màn hình chính</small>
+                  </span>
+                </button>
+              )}
 
               <div className="um-theme" role="group" aria-label="Giao diện">
                 <span><ThemeIcon /> Giao diện</span>
@@ -209,6 +234,7 @@ export default function UserMenu({ user, role, roomName, onLogout, onUserChange 
         )}
         {open && <button type="button" className="um-scrim" aria-label="Đóng menu tài khoản" onClick={() => setOpen(false)} />}
       </div>
+      {installGuide}
 
       {dialog === "avatar" &&
         createPortal(

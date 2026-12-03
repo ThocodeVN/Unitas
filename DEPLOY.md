@@ -29,7 +29,7 @@ Nhờ vậy cookie đăng nhập là cookie cùng trang, không bị Safari/iPho
    Render đọc `render.yaml` và tạo dịch vụ **unitas-api** (Node 22, vùng Singapore, gói Free, `JWT_SECRET` tự sinh).
 2. Render hỏi các biến còn thiếu, điền:
    - `MONGO_URI`: chuỗi ở bước 1
-   - `CLIENT_URL`: địa chỉ Vercel, ví dụ `https://unitas-sigma.vercel.app` (chưa có thì điền tạm, sửa sau)
+   - `CLIENT_URL`: địa chỉ Vercel, ví dụ `https://unitas-ruddy.vercel.app` (chưa có thì điền tạm, sửa sau)
    - `PUBLIC_API_URL`: `CLIENT_URL` + `/api`
    - `MAIL_USER`, `MAIL_PASS`: Gmail + mật khẩu ứng dụng (như trong `backend/.env`)
    - `CLOUDINARY_URL`: dòng ở bước 2
@@ -43,7 +43,7 @@ sửa địa chỉ trong `frontend/unitas/vercel.json` cho đúng rồi push l�
 
 1. Đăng nhập Vercel bằng GitHub -> **Add New -> Project** -> chọn repo `Unitas`.
 2. **Root Directory**: `frontend/unitas`. Framework tự nhận là Vite. **Không** thêm biến `VITE_API_URL`.
-3. Deploy. Lấy địa chỉ web (ví dụ `https://unitas-sigma.vercel.app`), quay lại Render sửa `CLIENT_URL` và `PUBLIC_API_URL` cho khớp.
+3. Deploy. Lấy địa chỉ web (ví dụ `https://unitas-ruddy.vercel.app`), quay lại Render sửa `CLIENT_URL` và `PUBLIC_API_URL` cho khớp.
 
 ## 5. Giữ backend luôn chạy
 
@@ -66,4 +66,21 @@ Cách miễn phí: tạo tài khoản ở https://cron-job.org -> tạo job gọ
 - Quên mật khẩu: link trong thư phải mở đúng địa chỉ Vercel.
 - Thử trên điện thoại (Safari/Chrome) để chắc cookie đăng nhập giữ được.
 
-Mỗi lần push lên nhánh đã chọn, Render và Vercel tự deploy lại.
+## 8. Cập nhật bản đang chạy
+
+Hiện tại **không có gì tự deploy**, sửa trên máy không ảnh hưởng web thật:
+
+| Sửa phần | Đưa lên web |
+|---|---|
+| Giao diện (`frontend/unitas`) | Trong thư mục `frontend/unitas` chạy `npx vercel --prod` (đẩy file trên máy, kể cả phần chưa commit) |
+| Backend (`backend`) | Commit, push lên nhánh `Unitas-1.0`, rồi trên Render bấm **Manual Deploy -> Deploy latest commit** |
+
+(Chỉ khi Vercel/Render nối thẳng với repo GitHub qua tài khoản chủ repo thì mới tự deploy mỗi lần push.)
+
+## 9. Cài như app trên điện thoại (PWA)
+
+- Android (Chrome): mở web -> thẻ "Cài Unitas lên điện thoại" hoặc menu tài khoản -> **Cài app lên máy**.
+- iPhone (Safari): Chia sẻ -> **Thêm vào MH chính** (app có hướng dẫn từng bước).
+- Service worker (`frontend/unitas/public/sw.js`) chỉ lưu giao diện, **không lưu dữ liệu `/api`**. Deploy bản mới thì
+  lần mở sau app tự lấy bản mới. Sửa cách lưu trong `sw.js` thì tăng `VERSION` để xóa bộ nhớ cũ.
+- Đổi logo: chạy lại tạo biểu tượng trong `frontend/unitas/public/icons/` (192, 512, maskable 512, apple-touch 180, favicon 64).
