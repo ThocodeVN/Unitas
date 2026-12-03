@@ -102,6 +102,12 @@ const billSchema = new mongoose.Schema(
     },
     // Thủ quỹ đã trả tiền nhà cho chủ trọ (kèm ảnh hóa đơn / chuyển khoản). Là một khoản chi từ quỹ
     // (Expense): xóa khoản chi đó ở trang Giao dịch thì kỳ quay về "chưa trả".
+    // Dùng quỹ dư (quỹ sinh hoạt còn) để trừ bớt tiền nhà kỳ này: chia theo cách chia khoản chung
+    fundCredit: {
+      amount: { type: Number, default: 0, min: 0 },
+      at: Date,
+      byName: String,
+    },
     landlord: {
       expense: { type: mongoose.Schema.Types.ObjectId, ref: "Expense", default: null },
       amount: Number,

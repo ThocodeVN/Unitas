@@ -14,51 +14,141 @@
 }
 
 /* ---------- Nút nhanh ---------- */
+/* Mỗi ô một màu nhấn riêng (--q), dùng cho ô biểu tượng và viền khi rê chuột */
 .db-app .ov-quick {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.db-app .ov-quick.is-three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
 .db-app .ov-quick-btn {
-  display: inline-flex;
+  --q: var(--db-gold);
+  display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 10px 16px;
+  gap: 12px;
+  min-width: 0;
+  padding: 14px 14px 14px 14px;
   border: 1px solid var(--db-line);
-  border-radius: 12px;
+  border-radius: 16px;
   background: var(--db-card);
   color: var(--db-ink);
   font: inherit;
-  font-size: 14px;
-  font-weight: 650;
+  text-align: left;
   text-decoration: none;
   cursor: pointer;
-  transition: border-color 0.15s, background 0.15s;
+  transition: border-color 0.15s, background 0.15s, transform 0.15s, box-shadow 0.15s;
 }
 
-.db-app .ov-quick-btn span {
-  display: grid;
-  width: 24px;
-  height: 24px;
-  place-items: center;
-  border-radius: 8px;
-  background: var(--db-field);
-  font-weight: 800;
-}
+.db-app .ov-quick-btn.is-gold { --q: #f5b800; }
+.db-app .ov-quick-btn.is-green { --q: #3fb37f; }
+.db-app .ov-quick-btn.is-blue { --q: #4f9fd8; }
+.db-app .ov-quick-btn.is-violet { --q: #a07be8; }
 
 .db-app .ov-quick-btn:hover {
-  border-color: var(--db-gold);
+  border-color: color-mix(in srgb, var(--q) 60%, transparent);
+  background: color-mix(in srgb, var(--q) 6%, var(--db-card));
+  box-shadow: 0 8px 20px rgb(0 0 0 / 12%);
+  transform: translateY(-2px);
 }
 
+.db-app .ov-quick-btn:focus-visible {
+  outline: 2px solid var(--q);
+  outline-offset: 2px;
+}
+
+.db-app .ov-quick-icon {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  place-items: center;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--q) 16%, transparent);
+  color: var(--q);
+}
+
+.db-app .ov-quick-icon svg {
+  width: 20px;
+  height: 20px;
+}
+
+.db-app .ov-quick-text {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+}
+
+.db-app .ov-quick-text strong {
+  overflow: hidden;
+  font-size: 14.5px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.db-app .ov-quick-text small {
+  overflow: hidden;
+  color: var(--db-muted);
+  font-size: 12.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.db-app .ov-quick-arrow {
+  flex: none;
+  color: var(--db-muted);
+  font-size: 20px;
+  line-height: 1;
+  transition: transform 0.15s, color 0.15s;
+}
+
+.db-app .ov-quick-btn:hover .ov-quick-arrow {
+  color: var(--q);
+  transform: translateX(2px);
+}
+
+/* Còn tiền phải đóng: ô vàng nổi bật nhất */
 .db-app .ov-quick-btn.is-primary {
   border-color: var(--db-gold);
   background: var(--db-gold);
   color: #171714;
 }
 
-.db-app .ov-quick-btn.is-primary span {
+.db-app .ov-quick-btn.is-primary:hover {
+  background: #ffc61a;
+}
+
+.db-app .ov-quick-btn.is-primary .ov-quick-icon {
   background: rgb(0 0 0 / 12%);
+  color: #171714;
+}
+
+.db-app .ov-quick-btn.is-primary .ov-quick-text small,
+.db-app .ov-quick-btn.is-primary .ov-quick-arrow {
+  color: rgb(23 23 20 / 70%);
+}
+
+@media (max-width: 1100px) {
+  .db-app .ov-quick,
+  .db-app .ov-quick.is-three {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .db-app .ov-quick-btn,
+  .db-app .ov-quick-arrow {
+    transition: none;
+  }
+
+  .db-app .ov-quick-btn:hover {
+    transform: none;
+  }
 }
 
 /* ---------- Phòng mới: các bước cần làm ---------- */
@@ -538,14 +628,33 @@
 /* ---------- Điện thoại: việc cần làm lên trên, mọi thứ một cột ---------- */
 @media (max-width: 680px) {
   .db-app .ov-quick {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
   }
 
   .db-app .ov-quick-btn {
-    justify-content: center;
-    padding: 12px 10px;
+    gap: 10px;
+    padding: 12px;
+    border-radius: 14px;
+  }
+
+  .db-app .ov-quick-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+  }
+
+  .db-app .ov-quick-text strong {
+    font-size: 13.5px;
+    line-height: 1.25;
+    white-space: normal;
+  }
+
+  .db-app .ov-quick-text small {
+    font-size: 11.5px;
+  }
+
+  .db-app .ov-quick-arrow {
+    display: none;
   }
 
   .db-app .ov-mine-due .db-btn {
@@ -558,7 +667,7 @@
 }
 
 /* Giao diện sáng */
-@media (prefers-color-scheme: light) {
+:root:not(.theme-dark) {
   .db-app .ov-split {
     background: rgb(0 0 0 / 8%);
   }

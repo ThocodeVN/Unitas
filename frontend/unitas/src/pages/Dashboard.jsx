@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useOutletContext } from "react-router-dom";
 import Avatar from "../components/Avatar";
+import Icon from "../components/Icon";
 import { PayQrDialog } from "../components/BankQr";
 import { formatVND } from "../utils/format";
 import { getDashboardSummary } from "../services/dashboardApi";
@@ -157,17 +158,31 @@ export default function Dashboard() {
       </section>
 
       {/* ---------- 7. Nút nhanh ---------- */}
-      <nav className="ov-quick" aria-label="Thao tác nhanh">
+      <nav className={`ov-quick${isTreasurer ? "" : " is-three"}`} aria-label="Thao tác nhanh">
         {my?.remaining > 0 ? (
           <button type="button" className="ov-quick-btn is-primary" onClick={() => setPayOpen(true)}>
-            <span aria-hidden="true">₫</span>Đóng tiền
+            <QuickText icon="wallet" title="Đóng tiền" hint={`Còn ${formatVND(my.remaining)}`} />
           </button>
         ) : (
-          <Link to="/thanh-toan" className="ov-quick-btn"><span aria-hidden="true">₫</span>Thanh toán</Link>
+          <Link to="/thanh-toan" className="ov-quick-btn is-gold">
+            <QuickText icon="wallet" title="Thanh toán" hint="Tháng này của bạn" />
+          </Link>
         )}
-        <Link to="/giao-dich?them=1" className="ov-quick-btn"><span aria-hidden="true">+</span>{isTreasurer ? "Thêm khoản chi" : "Ghi khoản trả trước"}</Link>
-        <Link to="/viec-phong" className="ov-quick-btn"><span aria-hidden="true">✓</span>Lịch trực</Link>
-        {isTreasurer && <Link to="/thanh-toan" className="ov-quick-btn"><span aria-hidden="true">↑</span>Gọi góp</Link>}
+        <Link to="/giao-dich?them=1" className="ov-quick-btn is-green">
+          {isTreasurer ? (
+            <QuickText icon="receipt" title="Thêm khoản chi" hint="Chi từ quỹ chung" />
+          ) : (
+            <QuickText icon="receipt" title="Ghi trả trước" hint="Quỹ trả lại sau" />
+          )}
+        </Link>
+        <Link to="/viec-phong" className="ov-quick-btn is-blue">
+          <QuickText icon="calendar" title="Lịch trực" hint="Việc vệ sinh" />
+        </Link>
+        {isTreasurer && (
+          <Link to="/thanh-toan" className="ov-quick-btn is-violet">
+            <QuickText icon="users" title="Gọi góp" hint="Góp sinh hoạt" />
+          </Link>
+        )}
       </nav>
 
       {/* ---------- Phòng mới: các bước cần làm (thủ quỹ, tự ẩn khi xong hết) ---------- */}
@@ -401,5 +416,19 @@ export default function Dashboard() {
         </PayQrDialog>
       )}
     </div>
+  );
+}
+
+// Nội dung một ô thao tác nhanh: biểu tượng màu, tên và một dòng gợi ý ngắn
+function QuickText({ icon, title, hint }) {
+  return (
+    <>
+      <span className="ov-quick-icon" aria-hidden="true"><Icon name={icon} /></span>
+      <span className="ov-quick-text">
+        <strong>{title}</strong>
+        <small>{hint}</small>
+      </span>
+      <span className="ov-quick-arrow" aria-hidden="true">›</span>
+    </>
   );
 }

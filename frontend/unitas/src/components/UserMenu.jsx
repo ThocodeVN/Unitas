@@ -5,6 +5,7 @@ import AvatarDialog from "./AvatarDialog";
 import { ProfileDialog, PasswordDialog } from "./ProfileDialogs";
 import { BankAccountDialog } from "./BankQr";
 import { bankByBin } from "../utils/vietqr";
+import { THEMES, getTheme, setTheme } from "../utils/theme";
 
 const ROLE_LABEL = { TREASURER: "Thủ quỹ", MEMBER: "Thành viên" };
 
@@ -49,6 +50,12 @@ const QrIcon = () => (
     <path d="M14 14h2v2h-2zM18 14h2M14 18h2M18 18h2v2" />
   </svg>
 );
+const ThemeIcon = () => (
+  <svg {...svgProps}>
+    <circle cx="12" cy="12" r="8" />
+    <path d="M12 4a8 8 0 0 0 0 16z" fill="currentColor" stroke="none" />
+  </svg>
+);
 const LogoutIcon = () => (
   <svg {...svgProps}>
     <path d="M10 5H6v14h4" />
@@ -57,8 +64,9 @@ const LogoutIcon = () => (
   </svg>
 );
 
-export default function UserMenu({ user, role, onLogout, onUserChange }) {
+export default function UserMenu({ user, role, roomName, onLogout, onUserChange }) {
   const [open, setOpen] = useState(false);
+  const [theme, setThemeState] = useState(getTheme);
   const [dialog, setDialog] = useState(null); // "avatar" | "profile" | "password"
   const [busy, setBusy] = useState(false);
   const ref = useRef(null);
@@ -94,9 +102,11 @@ export default function UserMenu({ user, role, onLogout, onUserChange }) {
     await onLogout();
   };
 
-  const joined = user.createdAt
-    ? new Date(user.createdAt).toLocaleDateString("vi-VN")
-    : "";
+  const bank = user.bank?.account ? bankByBin(user.bank?.bin) : null;
+  const changeTheme = (value) => {
+    setTheme(value);
+    setThemeState(value);
+  };
 
   return (
     <>
@@ -129,77 +139,62 @@ export default function UserMenu({ user, role, onLogout, onUserChange }) {
               </div>
               <span className="um-fullname">{user.fullName}</span>
               <span className="um-email">{user.email}</span>
-              {role && (
-                <span
-                  className={`db-badge um-role ${role === "TREASURER" ? "db-badge--gold" : ""}`}
-                >
-                  {ROLE_LABEL[role]}
+              {(role || roomName) && (
+                <span className="um-meta">
+                  {role && (
+                    <span className={`db-badge um-role ${role === "TREASURER" ? "db-badge--gold" : ""}`}>
+                      {ROLE_LABEL[role]}
+                    </span>
+                  )}
+                  {roomName && <span className="um-room">{roomName}</span>}
                 </span>
               )}
             </div>
 
-            <dl className="um-info">
-              <div className="um-row">
-                <dt>Tên đăng nhập</dt>
-                <dd>@{user.username}</dd>
-              </div>
-              <div className="um-row">
-                <dt>Số điện thoại</dt>
-                <dd>{user.phone || "Chưa cập nhật"}</dd>
-              </div>
-              <div className="um-row">
-                <dt>Phòng</dt>
-                <dd>{role ? ROLE_LABEL[role] : "Chưa tham gia"}</dd>
-              </div>
-              <div className="um-row">
-                <dt>Nhận tiền</dt>
-                <dd>
-                  {bankByBin(user.bank?.bin) && user.bank?.account
-                    ? `${bankByBin(user.bank.bin).code} ••${user.bank.account.slice(-4)}`
-                    : "Chưa thêm"}
-                </dd>
-              </div>
-              {joined && (
-                <div className="um-row">
-                  <dt>Tham gia từ</dt>
-                  <dd>{joined}</dd>
-                </div>
-              )}
-            </dl>
-
             <div className="um-actions">
-              <button
-                type="button"
-                className="um-item"
-                role="menuitem"
-                onClick={openAvatar}
-              >
-                <CameraIcon /> Đổi ảnh đại diện
+              <button type="button" className="um-item" role="menuitem" onClick={() => openDialog("profile")}>
+                <UserIcon />
+                <span className="um-item-text">
+                  Chỉnh sửa hồ sơ
+                  <small>@{user.username}{user.phone ? ` · ${user.phone}` : ""}</small>
+                </span>
               </button>
-              <button
-                type="button"
-                className="um-item"
-                role="menuitem"
-                onClick={() => openDialog("profile")}
-              >
-                <UserIcon /> Chỉnh sửa hồ sơ
+              <button type="button" className="um-item" role="menuitem" onClick={() => openDialog("bank")}>
+                <QrIcon />
+                <span className="um-item-text">
+                  Tài khoản nhận tiền
+                  {bank ? (
+                    <small>{bank.name} ••{user.bank.account.slice(-4)} · có mã QR</small>
+                  ) : (
+                    <small className={role === "TREASURER" ? "is-warn" : ""}>
+                      {role === "TREASURER" ? "Chưa có: cả phòng chưa quét QR đóng tiền được" : "Chưa thêm"}
+                    </small>
+                  )}
+                </span>
               </button>
-              <button
-                type="button"
-                className="um-item"
-                role="menuitem"
-                onClick={() => openDialog("bank")}
-              >
-                <QrIcon /> Tài khoản nhận tiền (mã QR)
-              </button>
-              <button
-                type="button"
-                className="um-item"
-                role="menuitem"
-                onClick={() => openDialog("password")}
-              >
+              <button type="button" className="um-item" role="menuitem" onClick={() => openDialog("password")}>
                 <LockIcon /> Đổi mật khẩu
               </button>
+
+              <div className="um-theme" role="group" aria-label="Giao diện">
+                <span><ThemeIcon /> Giao diện</span>
+                <div className="um-seg">
+                  {THEMES.map((t) => (
+                    <button
+                      key={t.value}
+                      type="button"
+                      className={theme === t.value ? "is-on" : ""}
+                      aria-pressed={theme === t.value}
+                      onClick={() => changeTheme(t.value)}
+                    >
+                      {t.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <div className="um-actions um-actions--end">
               <button
                 type="button"
                 className="um-item um-item--danger"
@@ -212,6 +207,7 @@ export default function UserMenu({ user, role, onLogout, onUserChange }) {
             </div>
           </div>
         )}
+        {open && <button type="button" className="um-scrim" aria-label="Đóng menu tài khoản" onClick={() => setOpen(false)} />}
       </div>
 
       {dialog === "avatar" &&

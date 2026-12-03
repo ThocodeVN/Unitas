@@ -52,6 +52,7 @@ export default function DashboardLayout({
           <AccountMenu
             user={me}
             role={role}
+            roomName={room?.roomName}
             onLogout={onLogout}
             onUserChange={onUserChange}
           />

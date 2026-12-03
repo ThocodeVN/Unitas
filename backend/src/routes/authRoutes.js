@@ -1,6 +1,8 @@
 import { Router } from "express";
 import {
   register,
+  verifyRegister,
+  resendRegisterCode,
   login,
   logout,
   getMe,
@@ -15,6 +17,8 @@ import { protect } from "../middleware/auth.js";
 const router = Router();
 
 router.post("/register", register);
+router.post("/register/verify", verifyRegister);
+router.post("/register/resend", resendRegisterCode);
 router.post("/login", login);
 router.post("/logout", logout);
 router.get("/me", protect, getMe);

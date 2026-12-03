@@ -34,6 +34,7 @@ import {
   saveLivingAlert,
   payLandlord,
   getLandlordProof,
+  saveFundCredit,
 } from "./billController.js";
 import {
   listAdjustments,
@@ -78,6 +79,7 @@ router.get("/bills/:period/receipt", getBillReceipt);
 router.post("/bills/:period/topups", createTopup);
 router.delete("/bills/:period/topups/:itemId", deleteTopup);
 router.post("/bills/:period/landlord", payLandlord);
+router.put("/bills/:period/fund-credit", saveFundCredit);
 router.get("/bills/:period/landlord/proof", getLandlordProof);
 router.put("/living-alert", saveLivingAlert);
 router.get("/reimbursements", listReimbursements);

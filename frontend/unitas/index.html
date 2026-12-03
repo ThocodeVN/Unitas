@@ -5,6 +5,17 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>unitas</title>
+    <script>
+      // Gắn class theme-dark trước khi vẽ trang để không nháy màu.
+      // Lựa chọn lưu ở localStorage "unitas-theme": light | dark | system (mặc định). Xem src/utils/theme.js
+      (function () {
+        var pref = "system";
+        try { pref = localStorage.getItem("unitas-theme") || "system"; } catch (e) { /* bỏ qua */ }
+        var dark = pref === "dark" || (pref !== "light" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+        document.documentElement.classList.toggle("theme-dark", dark);
+        document.documentElement.style.colorScheme = dark ? "dark" : "light";
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

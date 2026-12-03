@@ -101,7 +101,6 @@ export default function Statistics() {
   const totalIncome = visibleMonths.reduce((sum, month) => sum + month.income, 0);
   const totalSpending = visibleMonths.reduce((sum, month) => sum + month.spending, 0);
   const topList = stats.data?.topExpenses || [];
-  const showCompare = (stats.data?.categoryCompare || []).some((r) => r.previous > 0);
   const categories = toCategories(stats.data?.byCategoryRange);
   const donutGradient = buildDonutGradient(categories, totalSpending);
   const periodLabel = period === "year" ? "từ đầu năm đến nay" : period + " tháng gần nhất";
@@ -145,6 +144,8 @@ export default function Statistics() {
 
       {stats.data?.rent && <CompareCard rent={stats.data.rent} byMonth={stats.data.byMonth || []} periodLabel={periodLabel} />}
 
+      {stats.data?.rent && <MonthCompare rent={stats.data.rent} byMonth={stats.data.byMonth || []} />}
+
       {/* Thu chi theo tháng chỉ có ý nghĩa khi có từ 2 tháng; cơ cấu chi chỉ khi đã có khoản chi */}
       {/* Cơ cấu khoản chi + khoản chi lớn nhất (thu chi theo tháng đã nằm trong "So sánh theo tháng") */}
       {categories.length > 0 && (
@@ -180,13 +181,6 @@ export default function Statistics() {
       </section>
       )}
 
-      {/* So sánh danh mục chỉ khi tháng trước cũng có chi */}
-      {showCompare && (
-        <section className="st-chart-grid st-chart-grid--single">
-          {showCompare && <CategoryCompare rows={stats.data.categoryCompare} />}
-        </section>
-      )}
-
       {stats.data?.members?.some((m) => m.paid || m.pocket) && <MembersCard rows={stats.data.members} periodLabel={periodLabel} />}
 
       {stats.data?.cashflow && <CashflowCard cashflow={stats.data.cashflow} ledger={stats.data.ledger} />}
@@ -197,7 +191,6 @@ export default function Statistics() {
 // ---------- So sánh theo tháng: tiền điện, tiền nước, khoản thu, khoản chi (biểu đồ cột nhóm) ----------
 const ITEM_COLORS = { dien: "#e3b51e", nuoc: "#5fa8d3", phong: "#8f9f73", internet: "#aa8bb5" };
 const itemColor = (key, index) => ITEM_COLORS[key] || EXTRA_COLORS[index % EXTRA_COLORS.length];
-const signed = (n) => (n < 0 ? `−${formatVND(-n)}` : `+${formatVND(n)}`);
 const SERIES = [
   { key: "dien", label: "Tiền điện", color: "#e3b51e" },
   { key: "nuoc", label: "Tiền nước", color: "#5fa8d3" },
@@ -228,8 +221,6 @@ function CompareCard({ rent, byMonth, periodLabel }) {
   const shown = SERIES.filter((s) => !hidden.includes(s.key));
   const max = Math.max(1, ...months.flatMap((m) => shown.map((s) => m[s.key])));
   const toggle = (key) => setHidden((h) => (h.includes(key) ? h.filter((k) => k !== key) : [...h, key]));
-  const last = months[months.length - 1];
-  const prev = months[months.length - 2];
   const withLabels = months.length <= 6;
 
   const items = rent.items.map((it, i) => ({ ...it, color: itemColor(it.key, i) }));
@@ -283,27 +274,6 @@ function CompareCard({ rent, byMonth, periodLabel }) {
         </div>
       )}
 
-      {/* Tháng này so với tháng trước, từng loại */}
-      {last && (
-        <div className="st-compare-strip">
-          {shown.map((s) => {
-            const v = last[s.key];
-            const p = prev?.[s.key] || 0;
-            const diff = v - p;
-            const pct = p ? Math.round((diff / p) * 100) : null;
-            return (
-              <div key={s.key}>
-                <small><i style={{ background: s.color }} />{s.label} tháng này</small>
-                <strong>{formatVND(v)}</strong>
-                <span className={pct === null ? "" : diff > 0 ? "is-up" : diff < 0 ? "is-down" : ""}>
-                  {pct === null ? "Chưa có tháng trước để so" : `${diff > 0 ? "▲" : diff < 0 ? "▼" : "="} ${signed(diff)} (${pct > 0 ? "+" : ""}${pct}%)`}
-                </span>
-              </div>
-            );
-          })}
-        </div>
-      )}
-
       {tableMonths.length > 0 && (
         <details className="st-rent-details">
           <summary>Bảng tiền nhà từng tháng</summary>
@@ -344,47 +314,114 @@ function shortVND(n) {
   return String(n);
 }
 
-// ---------- Chi theo danh mục: tháng này so với tháng trước ----------
-function CategoryCompare({ rows }) {
-  const max = Math.max(...rows.flatMap((r) => [r.current, r.previous]), 1);
+// ---------- So sánh 2 tháng bất kỳ: từng khoản tiền nhà, thu chi của quỹ, chi theo danh mục ----------
+const monthName = (key) => `Tháng ${Number(key.slice(5))}/${key.slice(0, 4)}`;
+const monthShort = (key) => `T${Number(key.slice(5))}/${key.slice(2, 4)}`;
+
+function MonthCompare({ rent, byMonth }) {
+  // Chỉ cho chọn các tháng đã có số liệu
+  const options = byMonth
+    .filter((m) => {
+      const r = rent.months.find((x) => x.month === m.month);
+      return m.income || m.expense || r?.rentTotal;
+    })
+    .map((m) => m.month);
+  const [pick, setPick] = useState({ a: "", b: "" });
+  if (options.length < 2) return null;
+  // Mặc định: tháng gần nhất so với tháng trước nó
+  const b = options.includes(pick.b) ? pick.b : options[options.length - 1];
+  const a = options.includes(pick.a) && pick.a !== b ? pick.a : options.filter((m) => m !== b).at(-1);
+
+  const monthOf = (key) => byMonth.find((m) => m.month === key) || {};
+  const rentOf = (key) => rent.months.find((m) => m.month === key) || { items: {} };
+  const A = { m: monthOf(a), r: rentOf(a) };
+  const B = { m: monthOf(b), r: rentOf(b) };
+
+  const categories = [...new Set([...Object.keys(A.m.categories || {}), ...Object.keys(B.m.categories || {})])]
+    .filter((c) => c !== "Tiền nhà") // tiền trả chủ nhà đã có ở nhóm Tiền nhà
+    .sort((x, y) => (x === "Khác") - (y === "Khác") || (B.m.categories?.[y] || 0) - (B.m.categories?.[x] || 0));
+
+  // cost = true: tăng là tốn hơn (đỏ), giảm là đỡ hơn (xanh)
+  const groups = [
+    {
+      title: "Tiền nhà",
+      rows: [
+        ...rent.items.map((it) => ({ label: it.name, a: A.r.items[it.key] || 0, b: B.r.items[it.key] || 0, cost: true })),
+        { label: "Tổng tiền nhà", a: A.r.rentTotal || 0, b: B.r.rentTotal || 0, cost: true, strong: true },
+        { label: "Mỗi người", a: A.r.perPerson || 0, b: B.r.perPerson || 0, cost: true, strong: true },
+      ],
+    },
+    {
+      title: "Quỹ chung",
+      rows: [
+        { label: "Góp sinh hoạt mỗi người", a: A.r.topupPerPerson || 0, b: B.r.topupPerPerson || 0, cost: true },
+        { label: "Khoản thu", a: A.m.income || 0, b: B.m.income || 0 },
+        { label: "Khoản chi", a: A.m.expense || 0, b: B.m.expense || 0, cost: true },
+        { label: "Chi sinh hoạt", a: A.m.living || 0, b: B.m.living || 0, cost: true, strong: true },
+      ],
+    },
+    {
+      title: "Chi sinh hoạt theo danh mục",
+      rows: categories.map((c) => ({ label: c, a: A.m.categories?.[c] || 0, b: B.m.categories?.[c] || 0, cost: true })),
+    },
+  ].map((g) => ({ ...g, rows: g.rows.filter((r) => r.a || r.b) }));
+
+  const swap = () => setPick({ a: b, b: a });
   return (
-    <article className="st-card">
+    <section className="st-card st-mc">
       <header className="st-card-heading">
         <div>
-          <h3>Khoản chi: tháng này so với tháng trước</h3>
-          <p>Theo từng danh mục ở trang Giao dịch.</p>
+          <h3>So sánh 2 tháng</h3>
+          <p>Chọn hai tháng bất kỳ để xem từng khoản tăng hay giảm.</p>
         </div>
       </header>
-      {rows.length === 0 ? (
-        <p className="st-empty">Hai tháng gần đây chưa có khoản chi nào.</p>
-      ) : (
-        <ul className="st-compare">
-          {rows.map((r) => {
-            const diff = r.current - r.previous;
-            return (
-              <li key={r.category}>
-                <div className="st-compare-head">
-                  <span>{r.category}</span>
-                  <span className={diff > 0 ? "is-up" : diff < 0 ? "is-down" : ""}>
-                    {formatVND(r.current)}
-                    {r.previous > 0 && <small> {diff > 0 ? "▲" : diff < 0 ? "▼" : "="} {Math.abs(Math.round((diff / r.previous) * 100))}%</small>}
-                    {r.previous === 0 && r.current > 0 && <small> mới</small>}
+
+      <div className="st-mc-pick">
+        <label>
+          <span>Tháng</span>
+          <select value={b} onChange={(e) => setPick({ a: e.target.value === a ? b : a, b: e.target.value })}>
+            {options.map((m) => <option key={m} value={m}>{monthName(m)}</option>)}
+          </select>
+        </label>
+        <button type="button" className="st-mc-swap" onClick={swap} aria-label="Đổi chỗ hai tháng" title="Đổi chỗ hai tháng">⇄</button>
+        <label>
+          <span>so với</span>
+          <select value={a} onChange={(e) => setPick({ a: e.target.value, b: e.target.value === b ? a : b })}>
+            {options.filter((m) => m !== b).map((m) => <option key={m} value={m}>{monthName(m)}</option>)}
+          </select>
+        </label>
+      </div>
+
+      <div className="st-mc-table" role="table" aria-label={`${monthName(b)} so với ${monthName(a)}`}>
+        <div className="st-mc-row st-mc-head" role="row">
+          <span role="columnheader">Khoản</span>
+          <span role="columnheader">{monthShort(a)}</span>
+          <span role="columnheader">{monthShort(b)}</span>
+          <span role="columnheader">Chênh lệch</span>
+        </div>
+        {groups.filter((g) => g.rows.length).map((g) => (
+          <div role="rowgroup" key={g.title}>
+            <div className="st-mc-group" role="row"><span role="cell">{g.title}</span></div>
+            {g.rows.map((r) => {
+              const diff = r.b - r.a;
+              const pct = r.a ? Math.round((diff / r.a) * 100) : null;
+              const tone = !diff || !r.cost ? "" : diff > 0 ? " is-up" : " is-down";
+              return (
+                <div className={`st-mc-row${r.strong ? " is-strong" : ""}`} role="row" key={r.label}>
+                  <span className="st-mc-label" role="rowheader">{r.label}</span>
+                  <span className="st-mc-a" role="cell">{r.a ? formatVND(r.a) : "—"}</span>
+                  <span className="st-mc-b" role="cell">{r.b ? formatVND(r.b) : "—"}</span>
+                  <span className={`st-mc-diff${tone}`} role="cell">
+                    {!diff ? "Không đổi" : `${diff > 0 ? "▲" : "▼"} ${shortVND(Math.abs(diff))}${pct !== null ? ` · ${Math.abs(pct)}%` : " · mới"}`}
                   </span>
                 </div>
-                <div className="st-compare-bars">
-                  <i className="is-now" style={{ width: `${(r.current / max) * 100}%` }} />
-                  <i className="is-prev" style={{ width: `${(r.previous / max) * 100}%` }} title={`Tháng trước: ${formatVND(r.previous)}`} />
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-      <div className="st-chart-legend">
-        <span><i className="st-legend-income" /> Tháng này</span>
-        <span><i className="st-legend-prev" /> Tháng trước</span>
+              );
+            })}
+          </div>
+        ))}
       </div>
-    </article>
+      <p className="st-mc-note">▲ đỏ: tốn hơn · ▼ xanh: đỡ hơn so với {monthName(a).toLowerCase()}.</p>
+    </section>
   );
 }
 

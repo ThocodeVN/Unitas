@@ -8,16 +8,17 @@ import RecoverLayout, {
 } from "../components/RecoverLayout";
 import { validateReset } from "../utils/validators";
 import { resetPassword } from "../services/authApi";
+import { passwordProblem } from "../utils/passwordPolicy";
 
-const LEVELS = ["Quá ngắn", "Yếu", "Trung bình", "Khá", "Mạnh"];
+const LEVELS = ["Chưa đạt", "Yếu", "Trung bình", "Khá", "Mạnh"];
 
-// Điểm từ 0 đến 4: dài >= 8, có hoa và thường, có số, có ký tự đặc biệt hoặc dài >= 12
+// 0: chưa đạt quy tắc (ngắn, phổ biến...). 1–4: cộng điểm theo độ dài và độ đa dạng ký tự
 function strengthOf(p) {
-  if (p.length < 8) return 0;
+  if (passwordProblem(p)) return 0;
   let s = 1;
+  if (p.length >= 12) s += 1;
   if (/[a-z]/.test(p) && /[A-Z]/.test(p)) s += 1;
-  if (/\d/.test(p)) s += 1;
-  if (/[^A-Za-z0-9]/.test(p) || p.length >= 12) s += 1;
+  if (/\d/.test(p) && (/[^A-Za-z0-9]/.test(p) || p.length >= 16)) s += 1;
   return s;
 }
 
@@ -117,8 +118,9 @@ export default function ResetPassword() {
           name="password"
           label="Mật khẩu mới"
           type="password"
+          icon="lock"
           autoComplete="new-password"
-          placeholder="Tối thiểu 8 ký tự"
+          placeholder="8–64 ký tự"
           value={values.password}
           onChange={change}
           error={errors.password}
@@ -140,6 +142,7 @@ export default function ResetPassword() {
           name="password2"
           label="Nhập lại mật khẩu"
           type="password"
+          icon="lock"
           autoComplete="new-password"
           placeholder="Nhập lại mật khẩu"
           value={values.password2}

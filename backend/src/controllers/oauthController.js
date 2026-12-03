@@ -112,6 +112,14 @@ async function makeUsername(email) {
   return `user${crypto.randomBytes(6).toString("hex")}`;
 }
 
+// Tên từ mạng xã hội có thể quá ngắn / quá dài so với quy định 2–100 ký tự
+function safeName(name, email) {
+  const n = String(name ?? "").trim().slice(0, 100);
+  if (n.length >= 2) return n;
+  const local = email.split("@")[0].slice(0, 100);
+  return local.length >= 2 ? local : `Người dùng ${local}`.trim();
+}
+
 async function findOrCreateUser(provider, profile) {
   const idField = providers[provider].idField;
 
@@ -135,7 +143,7 @@ async function findOrCreateUser(provider, profile) {
 
   // 3. Người mới
   user = await User.create({
-    fullName: profile.name || email.split("@")[0],
+    fullName: safeName(profile.name, email),
     email,
     username: await makeUsername(email),
     avatar: profile.avatar || "",

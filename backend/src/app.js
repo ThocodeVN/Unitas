@@ -33,7 +33,10 @@ app.get("/api/health", (req, res) => {
 // Chống dò mật khẩu / spam email: giới hạn số lần thử theo IP
 const MIN = 60 * 1000;
 app.use("/api/auth/login", rateLimit({ windowMs: 15 * MIN, max: 10, message: "Bạn đăng nhập sai quá nhiều lần." }));
-app.use("/api/auth/register", rateLimit({ windowMs: 60 * MIN, max: 10, message: "Đăng ký quá nhiều tài khoản." }));
+app.use("/api/auth/register/verify", rateLimit({ windowMs: 15 * MIN, max: 20, message: "Thử mã xác nhận quá nhiều lần." }));
+app.use("/api/auth/register/resend", rateLimit({ windowMs: 15 * MIN, max: 6, message: "Gửi lại mã quá nhiều lần." }));
+// app.post (không phải app.use): chỉ tính đúng đường dẫn này, không tính /register/verify, /register/resend
+app.post("/api/auth/register", rateLimit({ windowMs: 60 * MIN, max: 10, message: "Đăng ký quá nhiều tài khoản." }));
 app.use("/api/auth/forgot-password", rateLimit({ windowMs: 15 * MIN, max: 5, message: "Gửi yêu cầu đặt lại mật khẩu quá nhiều lần." }));
 app.use("/api/auth/reset-password", rateLimit({ windowMs: 15 * MIN, max: 10, message: "Thử đặt lại mật khẩu quá nhiều lần." }));
 app.use("/api/finance/receipts/scan", rateLimit({ windowMs: 10 * MIN, max: 30, message: "Quét hóa đơn quá nhiều lần." }));

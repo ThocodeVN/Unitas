@@ -1367,7 +1367,7 @@
   clip-path: inset(50%);
 }
 
-@media (prefers-color-scheme: dark) {
+:root.theme-dark {
   .pay-demo-badge,
   .pay-demo-warning {
     border-color: #534714;
@@ -1741,7 +1741,7 @@
   }
 }
 
-@media (prefers-color-scheme: dark) {
+:root.theme-dark {
   .pay-period-badge.is-closed,
   .pay-close-note.is-closed {
     background: #1a3026;
@@ -2343,7 +2343,7 @@
   }
 }
 
-@media (prefers-color-scheme: dark) {
+:root.theme-dark {
   .pay-button--primary {
     background: var(--pay-gold);
     color: #171714 !important;
@@ -2690,7 +2690,7 @@
 }
 
 
-@media (prefers-color-scheme: dark) {
+:root.theme-dark {
   .ie-tag.is-on,
   .ie-chip:hover {
     color: #f3f3ef;
@@ -2968,7 +2968,7 @@
   }
 }
 
-@media (prefers-color-scheme: dark) {
+:root.theme-dark {
   .pay2-landlord-icon,
   .pay2-living.is-low .pay2-living-amount,
   .pay2-dialog-hint {

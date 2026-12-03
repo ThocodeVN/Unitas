@@ -230,7 +230,7 @@ export async function getStats(req, res) {
   ]);
   const monthsList = Array.from({ length: months }, (_, i) => shiftMonth(firstMonth, i));
   const prevFrom = monthStart(shiftMonth(month, -1));
-  const [rent, members, categoriesPrev, topExpenses, livingByMonth] = await Promise.all([
+  const [rent, members, categoriesPrev, topExpenses, livingByMonth, categoryMonthRows] = await Promise.all([
     billHistory(roomId, monthsList, (room.listMember || []).length),
     memberHistory(roomId, monthsList, rangeFrom, rangeTo, room.listMember || []),
     Expense.aggregate([
@@ -245,7 +245,23 @@ export async function getStats(req, res) {
       .lean(),
     // Chi sinh hoạt (mọi khoản chi trừ tiền nhà trả chủ trọ) theo tháng
     sumByMonth(Expense, { room: roomId, deletedAt: null, approval: { $ne: "REJECTED" }, category: { $ne: "Tiền nhà" } }, "date", rangeFrom, rangeTo),
+    // Chi theo danh mục của TỪNG tháng (để chọn 2 tháng bất kỳ so với nhau)
+    Expense.aggregate([
+      { $match: { room: roomId, deletedAt: null, approval: { $ne: "REJECTED" }, date: { $gte: rangeFrom, $lt: rangeTo } } },
+      {
+        $group: {
+          _id: { month: { $dateToString: { format: "%Y-%m", date: "$date", timezone: TZ } }, category: "$category" },
+          amount: { $sum: "$amount" },
+        },
+      },
+    ]),
   ]);
+  const categoriesByMonth = {};
+  for (const r of categoryMonthRows) {
+    const m = (categoriesByMonth[r._id.month] ||= {});
+    const c = r._id.category || "Khác";
+    m[c] = (m[c] || 0) + r.amount;
+  }
 
   const byMonth = Array.from({ length: months }, (_, i) => {
     const m = shiftMonth(firstMonth, i);
@@ -254,6 +270,7 @@ export async function getStats(req, res) {
       income: incomeMap[m]?.amount ?? 0,
       expense: expenseMap[m]?.amount ?? 0,
       living: livingByMonth[m]?.amount ?? 0,
+      categories: categoriesByMonth[m] || {},
     };
   });
 

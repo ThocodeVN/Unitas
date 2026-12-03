@@ -329,7 +329,7 @@
   }
 }
 
-@media (prefers-color-scheme: dark) {
+:root.theme-dark {
   .vp-day--today .vp-day-name {
     color: var(--db-gold);
   }
@@ -1095,7 +1095,7 @@
   }
 }
 
-@media (prefers-color-scheme: dark) {
+:root.theme-dark {
   .vp-page {
     --vp-event: #a397ff;
     --vp-money: #4fbf92;

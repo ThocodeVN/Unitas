@@ -110,3 +110,6 @@ export const payLandlord = (period, payload) =>
 // Ảnh hóa đơn trả chủ nhà (mọi người trong phòng xem được) -> { image }
 export const getLandlordProof = (period) =>
   request("GET", `/finance/bills/${period}/landlord/proof`, null, "Không tải được hóa đơn");
+// Thủ quỹ dùng quỹ dư để trừ bớt tiền nhà kỳ này: { amount } (0 = bỏ trừ) -> { bill }
+export const saveFundCredit = (period, amount) =>
+  request("PUT", `/finance/bills/${period}/fund-credit`, { amount }, "Không lưu được số trừ quỹ dư");
