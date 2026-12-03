@@ -34,7 +34,7 @@ Nhờ vậy cookie đăng nhập là cookie cùng trang, không bị Safari/iPho
    - `MAIL_USER`, `MAIL_PASS`: Gmail + mật khẩu ứng dụng (như trong `backend/.env`)
    - `CLOUDINARY_URL`: dòng ở bước 2
    - `GOOGLE_*`, `FACEBOOK_*`: để trống nếu chưa dùng đăng nhập mạng xã hội
-3. Đợi build xong, mở `https://unitas-api.onrender.com/api/health` phải thấy `"status":"ok"`.
+3. Đợi build xong, mở `https://unitas-api-18xo.onrender.com/api/health` phải thấy `"status":"ok"`.
 
 **Nếu tên `unitas-api` đã có người dùng**, Render đặt tên khác (ví dụ `unitas-api-x1y2`):
 sửa địa chỉ trong `frontend/unitas/vercel.json` cho đúng rồi push lại.
@@ -51,7 +51,7 @@ Render Free tự ngủ sau 15 phút không ai dùng: lần mở đầu chậm 30
 nhắc hạn đóng tiền, nhắc lịch trực không chạy lúc đang ngủ**.
 
 Cách miễn phí: tạo tài khoản ở https://cron-job.org -> tạo job gọi
-`https://unitas-api.onrender.com/api/health` **mỗi 10 phút**. (Gói Free có 750 giờ/tháng, đủ cho 1 dịch vụ chạy cả tháng.)
+`https://unitas-api-18xo.onrender.com/api/health` **mỗi 10 phút**. (Gói Free có 750 giờ/tháng, đủ cho 1 dịch vụ chạy cả tháng.)
 
 ## 6. Đăng nhập Google / Facebook (nếu dùng)
 
