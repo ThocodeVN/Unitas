@@ -1,6 +1,7 @@
 import { Suspense, useState } from "react";
 import { Outlet, useLocation } from "react-router-dom";
 import AccountMenu from "./UserMenu";
+import BottomNav from "./BottomNav";
 import Icon from "./Icon";
 import { InstallBanner, OfflineBanner } from "./InstallApp";
 import NotificationBell from "./NotificationBell";
@@ -77,6 +78,8 @@ export default function DashboardLayout({
           </Suspense>
         </main>
       </div>
+
+      <BottomNav moreOpen={sideOpen} onMore={() => setSideOpen((v) => !v)} />
     </div>
   );
 }

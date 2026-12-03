@@ -1,0 +1,89 @@
+/* Thanh tab dưới màn hình: chỉ hiện khi menu bên đã thu lại (<= 900px).
+   --db-tabbar-h: chiều cao thanh, các nút nổi / thông báo nhỏ cộng thêm để không bị che. */
+
+.db-app {
+  --db-tabbar-h: 0px;
+}
+
+.db-app .db-tabbar {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  .db-app {
+    --db-tabbar-h: calc(60px + env(safe-area-inset-bottom));
+  }
+
+  .db-app .db-tabbar {
+    position: fixed;
+    z-index: 25; /* dưới lớp phủ menu bên (30), menu tài khoản, hộp thoại */
+    right: 0;
+    bottom: 0;
+    left: 0;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    height: var(--db-tabbar-h);
+    padding: 0 4px env(safe-area-inset-bottom);
+    border-top: 1px solid var(--db-line);
+    background: color-mix(in srgb, var(--db-card) 94%, transparent);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
+
+  .db-app .db-tab {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--db-muted);
+    font: inherit;
+    font-size: 11px;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .db-app .db-tab svg {
+    width: 23px;
+    height: 23px;
+    padding: 0;
+    transition: transform 0.15s;
+  }
+
+  .db-app .db-tab span {
+    overflow: hidden;
+    max-width: 100%;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .db-app .db-tab.on {
+    color: var(--db-ink);
+  }
+
+  /* Vạch vàng nhỏ trên biểu tượng tab đang mở */
+  .db-app .db-tab.on svg {
+    border-radius: 0;
+    box-shadow: 0 -9px 0 -6px var(--db-gold);
+  }
+
+  .db-app .db-tab:active svg {
+    transform: scale(0.9);
+  }
+
+  /* Đã có tab "Thêm" thay cho nút ☰ (thêm .db-top cho mạnh hơn dashboardShell.css nạp sau) */
+  .db-app .db-top .db-burger {
+    display: none;
+  }
+
+  /* Chừa chỗ cho thanh tab ở cuối trang */
+  .db-app .db-main .db-view {
+    padding-bottom: calc(28px + var(--db-tabbar-h));
+  }
+}
