@@ -52,6 +52,26 @@ const roomSchema = new mongoose.Schema({
   },
   // Quỹ sinh hoạt (tiền quỹ không tính phần tiền nhà đang giữ) dưới mức này thì nhắc thủ quỹ gọi góp thêm
   livingAlert: { type: Number, default: 100_000, min: 0 },
+  // Cấu hình nhận webhook biến động tài khoản SePay. Chỉ lưu hash API Key.
+  sepayWebhook: {
+    apiKeyHash: { type: String, select: false },
+    status: {
+      type: String,
+      enum: ["NOT_CONNECTED", "PENDING", "CONNECTED"],
+      default: "NOT_CONNECTED",
+    },
+    verifiedAt: { type: Date, default: null },
+    connectedAt: { type: Date, default: null },
+    lastWebhookAt: { type: Date, default: null },
+    accountNumberHash: { type: String, default: null },
+    accountLast4: { type: String, default: "" },
+    gateway: { type: String, default: "" },
+    currentBalance: { type: Number, default: null },
+    balanceUpdatedAt: { type: Date, default: null },
+    lastWebhookWarning: { type: String, default: "" },
+  },
 });
+
+roomSchema.index({ "sepayWebhook.apiKeyHash": 1 }, { unique: true, sparse: true });
 
 export default mongoose.model("Room", roomSchema);

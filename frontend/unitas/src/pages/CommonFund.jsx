@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { Link, useOutletContext } from "react-router-dom";
 import { VietQrImage, BankAccountDialog } from "../components/BankQr";
-import { Shell } from "../components/ProfileDialogs";
+import { Field, Footer, Shell } from "../components/ProfileDialogs";
 import { bankByBin } from "../utils/vietqr";
 import { formatVND } from "../utils/format";
 import {
@@ -14,12 +15,13 @@ import {
   rejectAdjustment,
 } from "../services/fundApi";
 import { deleteTopup, getBill, saveLivingAlert } from "../services/billApi";
+import { disconnectSePayWebhook, getSePayWebhookStatus, saveSePayWebhookKey } from "../services/sepayWebhookApi";
 import { MoneyInput, Pill, Toast, dateTime, money, monthTitle, shortDate, thisPeriod, useNotice } from "../components/finance/kit";
 import { ReasonDialog, TopupDialog } from "../components/finance/dialogs";
 import "../styles/finance.css";
 
 // Trang Quỹ chung trả lời: quỹ còn bao nhiêu, tiền đó dành cho việc gì, góp sinh hoạt ra sao, chuyển tiền vào đâu.
-// Chỉ có MỘT số dư. Không bao giờ hiện số dư ngân hàng của thủ quỹ.
+// Số dư tài khoản SePay hiển thị riêng, không cộng vào sổ quỹ Unitas.
 
 // Ba phần của số dư (cộng lại đúng bằng số dư; tính ở billController.livingView)
 const PARTS = [
@@ -220,6 +222,7 @@ export default function CommonFund() {
         </div>
 
         <div className="fn-col">
+          {isTreasurer && <SePayBankCard />}
           <ReceiveCard treasurer={fund.treasurer} isTreasurer={isTreasurer} onEdit={() => setDialog("bank")} onNotice={setNotice} />
           <HistoryCard reload={reload} transactions={fund.transactions || []} />
         </div>
@@ -268,6 +271,231 @@ export default function CommonFund() {
   );
 }
 
+function SePayBankCard() {
+  const [status, setStatus] = useState(null);
+  const [error, setError] = useState("");
+  const [dialog, setDialog] = useState(false);
+
+  const refresh = useCallback(async () => {
+    try {
+      const data = await getSePayWebhookStatus();
+      setStatus(data.bankLink);
+      setError("");
+    } catch (err) {
+      setError(err.message);
+    }
+  }, []);
+
+  useEffect(() => {
+    refresh();
+    const timer = window.setInterval(refresh, 12000);
+    return () => window.clearInterval(timer);
+  }, [refresh]);
+
+  const connected = status?.status === "CONNECTED";
+  const pending = status?.status === "PENDING";
+  const transactions = status?.transactions || [];
+  const openSePay = () => {
+    window.open("https://my.sepay.vn/", "_blank", "noopener,noreferrer");
+    setDialog(true);
+  };
+
+  return (
+    <>
+      <section className="fn-card sp-card">
+        <header className="fn-card-head">
+          <div>
+            <h3>Tài khoản ngân hàng qua SePay</h3>
+            <p>Theo dõi biến động và số dư tài khoản thủ quỹ</p>
+          </div>
+          <span className={`sp-status ${connected ? "is-connected" : pending ? "is-pending" : "is-idle"}`}>
+            {connected ? "Đã kết nối" : pending ? "Chờ xác nhận" : "Chưa liên kết"}
+          </span>
+        </header>
+
+        {status?.currentBalance !== null && status?.currentBalance !== undefined ? (
+          <div className="sp-balance">
+            <span>Số dư tài khoản</span>
+            <strong>{formatVND(status.currentBalance)}</strong>
+            <small>
+              {status.gateway ? `${status.gateway} · ` : ""}
+              {status.accountLast4 ? `•••• ${status.accountLast4} · ` : ""}
+              {status.balanceUpdatedAt ? `Cập nhật ${new Date(status.balanceUpdatedAt).toLocaleString("vi-VN")}` : ""}
+            </small>
+          </div>
+        ) : (
+          <p className="fn-muted">
+            {pending
+              ? "Đã lưu API Key. Hãy cấu hình URL webhook trên SePay và gửi webhook thử để xác nhận kết nối."
+              : connected
+                ? "Đã xác nhận webhook. SePay chưa cung cấp số dư trong giao dịch gần nhất."
+                : "Liên kết SePay để tự động nhận biến động tài khoản ngân hàng của thủ quỹ."}
+          </p>
+        )}
+
+        {status?.lastWebhookWarning && <p className="sp-warning" role="status">{status.lastWebhookWarning}</p>}
+        {error && <p className="sp-warning" role="alert">{error}</p>}
+
+        {connected && transactions.length > 0 && (
+          <div className="sp-transactions">
+            <span className="fn-label">Biến động gần đây</span>
+            <ul>
+              {transactions.slice(0, 5).map((item) => (
+                <li key={item.id}>
+                  <span className={`sp-direction ${item.direction === "IN" ? "is-in" : "is-out"}`}>
+                    {item.direction === "IN" ? "Tiền vào" : "Tiền ra"}
+                  </span>
+                  <span className="sp-transaction-main">
+                    <strong>{item.content || item.referenceCode || "Giao dịch ngân hàng"}</strong>
+                    <small>{new Date(item.transactionDate).toLocaleString("vi-VN")}</small>
+                  </span>
+                  <b className={item.direction === "IN" ? "is-in" : "is-out"}>
+                    {item.direction === "IN" ? "+" : "−"}{formatVND(item.amount)}
+                  </b>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        <p className="fn-hint">Dữ liệu tài khoản được theo dõi riêng, không tự cộng vào số dư sổ quỹ Unitas.</p>
+        <div className="fn-actions">
+          <button className="fn-btn fn-btn--primary" type="button" onClick={openSePay}>
+            {connected ? "Quản lý liên kết" : pending ? "Tiếp tục thiết lập" : "Liên kết ngân hàng"}
+          </button>
+          {error && <button className="fn-btn fn-btn--ghost" type="button" onClick={refresh}>Thử lại</button>}
+        </div>
+      </section>
+
+      {dialog && (
+        <SePaySetupDialog
+          status={status}
+          onStatus={setStatus}
+          onClose={() => setDialog(false)}
+        />
+      )}
+    </>
+  );
+}
+
+function SePaySetupDialog({ status, onStatus, onClose }) {
+  const [apiKey, setApiKey] = useState("");
+  const [error, setError] = useState("");
+  const [copied, setCopied] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const localUrl = /localhost|127\.0\.0\.1/i.test(status?.webhookUrl || "");
+
+  const copyUrl = async () => {
+    try {
+      await navigator.clipboard.writeText(status.webhookUrl);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1800);
+    } catch {
+      setError("Không sao chép được URL. Hãy chọn và sao chép URL thủ công.");
+    }
+  };
+
+  const save = async (event) => {
+    event.preventDefault();
+    const value = apiKey.trim();
+    if (!value) {
+      setError("Hãy nhập API Key do SePay cấp.");
+      return;
+    }
+    setBusy(true);
+    setError("");
+    try {
+      const data = await saveSePayWebhookKey(value);
+      onStatus(data.bankLink);
+      setApiKey("");
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const disconnect = async () => {
+    if (!window.confirm("Xóa API Key khỏi Unitas? Hãy tắt webhook tương ứng trong SePay để ngừng gửi giao dịch.")) return;
+    setBusy(true);
+    setError("");
+    try {
+      const data = await disconnectSePayWebhook();
+      onStatus(data.bankLink);
+      onClose();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return createPortal(
+    <Shell
+      id="sp-setup-title"
+      className="sp-dialog"
+      title="Liên kết tài khoản ngân hàng"
+      subtitle="SePay chuyển các giao dịch ngân hàng đến Unitas qua webhook."
+      busy={busy}
+      onClose={onClose}
+    >
+      <form className="pf-body sp-setup" onSubmit={save}>
+        <a className="sp-open-sepay" href="https://my.sepay.vn/" target="_blank" rel="noreferrer">
+          Mở SePay để đăng ký hoặc thiết lập webhook <span aria-hidden="true">↗</span>
+        </a>
+
+        <ol className="sp-steps">
+          <li>Trong SePay, liên kết tài khoản ngân hàng và tạo webhook giao dịch.</li>
+          <li>Dán URL bên dưới vào cấu hình webhook; chọn xác thực bằng <b>API Key</b>.</li>
+          <li>Nhập cùng API Key ở đây, sau đó bấm “Gửi thử” trong SePay. Unitas sẽ xác nhận webhook tự động.</li>
+        </ol>
+
+        <div className="sp-url-field">
+          <label htmlFor="sp-webhook-url">URL webhook của Unitas</label>
+          <div className="sp-url-row">
+            <input id="sp-webhook-url" readOnly value={status?.webhookUrl || "Đang tải URL…"} onFocus={(e) => e.target.select()} />
+            <button className="pf-btn pf-btn--ghost" type="button" disabled={!status?.webhookUrl} onClick={copyUrl}>
+              {copied ? "Đã chép" : "Sao chép"}
+            </button>
+          </div>
+        </div>
+
+        {localUrl && (
+          <p className="sp-warning" role="note">
+            URL hiện là localhost nên SePay không thể gọi tới. Hãy dùng URL HTTPS đã triển khai hoặc cấu hình SEPAY_WEBHOOK_URL qua một tunnel công khai.
+          </p>
+        )}
+
+        <Field
+          id="sp-api-key"
+          label="API Key SePay"
+          type="password"
+          autoComplete="new-password"
+          placeholder="Dán API Key, không kèm chữ Apikey"
+          value={apiKey}
+          onChange={(event) => setApiKey(event.target.value)}
+        />
+        <p className="sp-secure-note">Unitas chỉ lưu bản băm của khóa. Khóa không được hiển thị lại sau khi lưu.</p>
+
+        {status?.status === "PENDING" && <p className="sp-pending-note">Đang chờ webhook thử từ SePay. Hãy bấm “Gửi thử” trên trang cấu hình SePay.</p>}
+        {status?.status === "CONNECTED" && (
+          <p className="sp-connected-note">
+            Đã xác nhận lúc {status.verifiedAt ? new Date(status.verifiedAt).toLocaleString("vi-VN") : "vừa xong"}.
+            {status.lastWebhookAt ? ` Webhook gần nhất: ${new Date(status.lastWebhookAt).toLocaleString("vi-VN")}.` : ""}
+          </p>
+        )}
+
+        {error && <div className="pf-alert" role="alert">{error}</div>}
+        {status?.status !== "NOT_CONNECTED" && (
+          <button className="sp-disconnect" type="button" disabled={busy} onClick={disconnect}>Xóa API Key khỏi Unitas</button>
+        )}
+        <Footer busy={busy} disabled={!apiKey.trim()} label="Lưu API Key" busyLabel="Đang lưu…" onClose={onClose} />
+      </form>
+    </Shell>,
+    document.body,
+  );
+}
+
 // ---------- Chuyển tiền vào quỹ: tài khoản NHẬN tiền của thủ quỹ ----------
 function ReceiveCard({ treasurer, isTreasurer, onEdit, onNotice }) {
   const [copied, setCopied] = useState(false);
@@ -305,7 +533,7 @@ function ReceiveCard({ treasurer, isTreasurer, onEdit, onNotice }) {
           {isTreasurer ? "Bạn chưa thêm tài khoản nhận tiền. Thêm vào để mọi người quét mã QR đóng tiền." : "Thủ quỹ chưa thêm tài khoản nhận tiền. Bạn có thể đưa tiền mặt cho thủ quỹ."}
         </p>
       )}
-      <p className="fn-hint">Đóng tiền nhà hay góp sinh hoạt thì vào Thanh toán để có mã QR kèm đúng số tiền. App không xem được số dư ngân hàng.</p>
+      <p className="fn-hint">Đóng tiền nhà hay góp sinh hoạt thì vào Thanh toán để có mã QR kèm đúng số tiền. Số dư đồng bộ qua SePay hiển thị riêng ở mục trên.</p>
       {isTreasurer && (
         <div className="fn-actions">
           <button className="fn-btn fn-btn--ghost" type="button" onClick={onEdit}>{bank?.account ? "Sửa tài khoản" : "Thêm tài khoản nhận tiền"}</button>

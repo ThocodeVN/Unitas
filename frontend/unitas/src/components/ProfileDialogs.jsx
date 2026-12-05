@@ -10,7 +10,7 @@ const USERNAME_RE = /^[a-z0-9_.]{4,30}$/;
 
 /* ---------------- Khung chung ---------------- */
 
-export function Shell({ id, title, subtitle, busy, onClose, children }) {
+export function Shell({ id, title, subtitle, busy, onClose, children, className = "" }) {
   useEffect(() => {
     const onKey = (e) => {
       if (e.key === "Escape" && !busy) onClose();
@@ -26,7 +26,7 @@ export function Shell({ id, title, subtitle, busy, onClose, children }) {
         if (e.target === e.currentTarget && !busy) onClose();
       }}
     >
-      <div className="pf-dialog" role="dialog" aria-modal="true" aria-labelledby={id}>
+      <div className={`pf-dialog ${className}`} role="dialog" aria-modal="true" aria-labelledby={id}>
         <header className="pf-head">
           <div>
             <h3 id={id} className="pf-title">

@@ -8,6 +8,7 @@ import financeRoutes from "./modules/finance/financeRoutes.js";
 import dutyRoutes from "./modules/duty/dutyRoutes.js";
 import notificationRoutes from "./modules/notification/notificationRoutes.js";
 import { rateLimit, securityHeaders } from "./middleware/security.js";
+import { receiveSePayWebhook } from "./modules/finance/sepayWebhookController.js";
 
 const app = express();
 
@@ -45,6 +46,12 @@ app.use("/api/auth/forgot-password", rateLimit({ windowMs: 15 * MIN, max: 5, mes
 app.use("/api/auth/reset-password", rateLimit({ windowMs: 15 * MIN, max: 10, message: "Thử đặt lại mật khẩu quá nhiều lần." }));
 app.use("/api/finance/receipts/scan", rateLimit({ windowMs: 10 * MIN, max: 30, message: "Quét hóa đơn quá nhiều lần." }));
 app.use("/api/finance/speech/parse", rateLimit({ windowMs: 10 * MIN, max: 60, message: "Phân tích giọng nói quá nhiều lần." }));
+// Endpoint công khai do SePay gọi; dùng giới hạn riêng trước limiter API chung.
+app.post(
+  "/api/webhooks/sepay/transactions",
+  rateLimit({ windowMs: MIN, max: 600, message: "SePay gửi quá nhiều webhook." }),
+  receiveSePayWebhook,
+);
 // Giới hạn chung cho mọi API (rộng, chỉ để chặn gọi dồn dập bất thường)
 app.use("/api", rateLimit({ windowMs: MIN, max: 300, message: "Bạn thao tác quá nhanh." }));
 

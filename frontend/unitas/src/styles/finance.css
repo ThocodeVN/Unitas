@@ -1506,3 +1506,238 @@
 .pf-dialog .fn-dlg--image {
   padding-bottom: 20px;
 }
+
+/* ---------- SePay: kết nối tài khoản thủ quỹ và theo dõi webhook ---------- */
+.sp-card .fn-card-head {
+  align-items: center;
+}
+
+.sp-status {
+  flex: none;
+  padding: 6px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.sp-status.is-connected {
+  background: var(--fn-ok-bg);
+  color: var(--fn-ok);
+}
+
+.sp-status.is-pending {
+  background: var(--fn-gold-bg);
+  color: var(--fn-gold-ink);
+}
+
+.sp-status.is-idle {
+  background: var(--db-field);
+  color: var(--db-muted);
+}
+
+.sp-balance {
+  display: grid;
+  gap: 3px;
+  padding: 14px 16px;
+  border: 1px solid var(--db-line);
+  border-radius: 12px;
+  background: var(--db-field);
+}
+
+.sp-balance > span,
+.sp-balance > small {
+  color: var(--db-muted);
+  font-size: 12px;
+}
+
+.sp-balance > strong {
+  font-size: 24px;
+  line-height: 1.3;
+}
+
+.sp-transactions ul {
+  display: grid;
+  gap: 0;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sp-transactions li {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  padding: 10px 0;
+  border-top: 1px solid var(--db-line);
+}
+
+.sp-direction {
+  flex: none;
+  width: 58px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.sp-direction.is-in,
+.sp-transactions li > b.is-in { color: var(--fn-ok); }
+.sp-direction.is-out,
+.sp-transactions li > b.is-out { color: var(--fn-bad); }
+
+.sp-transaction-main {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 2px;
+}
+
+.sp-transaction-main strong {
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sp-transaction-main small {
+  color: var(--db-muted);
+  font-size: 11px;
+}
+
+.sp-transactions li > b {
+  flex: none;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.sp-warning,
+.sp-pending-note,
+.sp-connected-note {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.sp-warning {
+  background: var(--fn-bad-bg);
+  color: var(--fn-bad);
+}
+
+.sp-pending-note {
+  background: var(--fn-gold-bg);
+  color: var(--fn-gold-ink);
+}
+
+.sp-connected-note {
+  background: var(--fn-ok-bg);
+  color: var(--fn-ok);
+}
+
+.pf-dialog.sp-dialog {
+  max-width: 560px;
+}
+
+.sp-setup {
+  gap: 13px;
+  padding-bottom: 0;
+}
+
+.sp-open-sepay {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid #3a3a40;
+  border-radius: 10px;
+  background: #222225;
+  color: #f5c84a;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.sp-open-sepay:hover {
+  background: #29292d;
+}
+
+.sp-steps {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding-left: 21px;
+  color: #c2c2be;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.sp-steps b { color: #f4f4f2; }
+
+.sp-url-field {
+  display: grid;
+  gap: 6px;
+}
+
+.sp-url-field > label {
+  color: #f4f4f2;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.sp-url-row {
+  display: flex;
+  gap: 7px;
+}
+
+.sp-url-row input {
+  width: 100%;
+  min-width: 0;
+  height: 40px;
+  padding: 0 10px;
+  border: 1px solid #3a3a40;
+  border-radius: 9px;
+  background: #111113;
+  color: #c9c9c5;
+  font: inherit;
+  font-size: 12px;
+}
+
+.sp-url-row .pf-btn {
+  flex: none;
+  height: 40px;
+  padding: 0 11px;
+  font-size: 12px;
+}
+
+.sp-secure-note {
+  margin: -8px 0 0;
+  color: #92928e;
+  font-size: 11.5px;
+}
+
+.sp-disconnect {
+  align-self: flex-start;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: #ff7b70;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.sp-disconnect:disabled { opacity: 0.5; cursor: default; }
+
+@media (max-width: 480px) {
+  .sp-card .fn-card-head {
+    align-items: flex-start;
+  }
+
+  .sp-balance > strong { font-size: 21px; }
+  .sp-direction { width: 48px; }
+  .sp-transactions li { gap: 6px; }
+  .sp-transactions li > b { font-size: 11px; }
+  .sp-url-row { flex-direction: column; }
+  .sp-url-row .pf-btn { align-self: flex-end; }
+}

@@ -43,8 +43,17 @@ import {
   rejectAdjustment,
   cancelAdjustment,
 } from "./adjustmentController.js";
+import {
+  getSePayWebhookStatus,
+  saveSePayWebhookKey,
+  disconnectSePayWebhook,
+} from "./sepayWebhookController.js";
 
 const router = Router();
+
+router.get("/sepay-webhook", getSePayWebhookStatus);
+router.put("/sepay-webhook", saveSePayWebhookKey);
+router.delete("/sepay-webhook", disconnectSePayWebhook);
 
 router.get("/fund", getFund);
 router.get("/fund/history", getFundHistory);
