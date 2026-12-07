@@ -203,7 +203,7 @@ export default function Dashboard() {
           <ol>
             {[
               { key: "bank", to: "/quy-chung", title: "Thêm tài khoản nhận tiền", hint: "Để mọi người quét mã QR chuyển tiền vào quỹ" },
-              { key: "members", to: "/thanh-vien", title: "Mời bạn cùng phòng", hint: `Gửi mã mời ${summary.inviteCode || ""} cho mọi người` },
+              { key: "members", to: "/cai-dat", title: "Mời bạn cùng phòng", hint: `Gửi mã mời ${summary.inviteCode || ""} cho mọi người` },
               { key: "rent", to: "/thanh-toan", title: "Đặt khoản tiền nhà", hint: "Quét phiếu thu của chủ nhà hoặc nhập tay" },
               { key: "duties", to: "/viec-phong", title: "Xếp lịch trực vệ sinh", hint: "Xếp xoay vòng đổ rác, rửa chén…" },
             ].map((s) => (

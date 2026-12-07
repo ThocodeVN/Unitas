@@ -1,0 +1,75 @@
+/* Trang Cài đặt phòng: thẻ phòng, thành viên dạng ô, dòng rời phòng */
+.rs-page { display: grid; gap: 18px; min-width: 0; }
+.db-app .rs-page .db-card { margin: 0; }
+.db-app .rs-page .db-card-heading { align-items: center; margin-bottom: 14px; }
+.rs-count { margin-left: 6px; font-size: 14px; font-weight: 500; color: var(--db-muted); }
+
+/* ---------- Thẻ phòng ---------- */
+.db-app .rs-hero { display: flex; align-items: center; gap: 16px; padding: 22px 24px; border-color: #26241c; background: radial-gradient(circle at 92% 0, rgb(245 184 0 / 24%), transparent 45%), #0f0f0e; color: #fff; }
+.rs-hero-icon { flex: none; display: grid; place-items: center; width: 56px; height: 56px; border-radius: 16px; background: #f5b800; color: #111; }
+.db-app .rs-hero-icon svg { width: 28px; height: 28px; }
+.rs-hero-main { flex: 1; min-width: 0; }
+.rs-hero-name { display: flex; align-items: center; gap: 10px; }
+.db-app .rs-hero-name h2 { margin: 0; color: #fff; font-size: 22px; overflow-wrap: anywhere; }
+.rs-hero p { margin: 3px 0 0; color: #aaa69a; font-size: 14px; }
+.rs-edit { flex: none; padding: 5px 11px; border: 1px solid rgb(255 255 255 / 22%); border-radius: 999px; background: none; color: #ddd9cc; font: inherit; font-size: 13px; cursor: pointer; }
+.rs-edit:hover { border-color: #f5b800; color: #f5b800; }
+.rs-hero form { display: flex; flex-wrap: wrap; gap: 8px; }
+.rs-hero .rs-input { flex: 1 1 180px; min-width: 0; height: 40px; padding: 0 12px; border: 1px solid #4a473c; border-radius: 10px; background: #1b1a17; color: #fff; font: inherit; font-size: 16px; }
+.db-app .rs-hero .db-btn { white-space: nowrap; }
+
+/* ---------- Thành viên ---------- */
+.rs-people { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; }
+.rs-person { position: relative; display: flex; flex-direction: column; align-items: center; gap: 12px; min-width: 0; padding: 24px 16px 20px; border: 1px solid var(--db-line); border-radius: 16px; background: var(--db-field); text-align: center; }
+.rs-person-info { max-width: 100%; min-width: 0; }
+.rs-person-info strong, .rs-person-info small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rs-person-info strong { font-size: 16px; }
+.rs-person-info small { margin-top: 2px; color: var(--db-muted); font-size: 13px; }
+.rs-role { flex: none; padding: 4px 12px; border-radius: 999px; background: rgb(128 128 128 / 14%); color: var(--db-muted); font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+.rs-role.is-gold { background: rgb(245 184 0 / 18%); color: #8a6a00; }
+.rs-more { position: absolute; top: 8px; right: 8px; display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: 12px; background: none; color: var(--db-muted); font-size: 24px; font-weight: 700; line-height: 1; cursor: pointer; }
+.rs-more:hover { background: rgb(128 128 128 / 16%); color: var(--db-ink); }
+
+/* ---------- Yêu cầu tham gia ---------- */
+.db-app .rs-requests { border-color: #f5b800; }
+.db-app .rs-requests .db-member { border-top-color: var(--db-line); }
+.rs-requests .db-request-actions { display: flex; gap: 8px; }
+
+/* ---------- Rời phòng ---------- */
+.db-app .rs-leave { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-block: 16px; }
+.rs-leave strong { display: block; font-size: 15px; }
+.rs-leave p { margin: 2px 0 0; color: var(--db-muted); font-size: 14px; }
+.db-app .rs-leave .db-btn { flex: none; }
+
+/* ---------- Hộp thoại ---------- */
+.rs-sheet { display: grid; gap: 10px; padding-bottom: 22px; }
+.rs-sheet .pf-btn { height: 46px; }
+.rs-sheet .pf-btn.is-danger { border-color: #7a3630; color: #ff8d82; }
+.db-app .rs-invite .db-code-box { color: #f5b800; }
+.rs-invite-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.rs-invite-actions .pf-btn { padding-inline: 8px; white-space: nowrap; }
+.rs-invite-note { min-height: 20px; margin: 12px 0 16px; text-align: center; font-size: 14px; color: #6ac395; }
+
+@media (prefers-color-scheme: dark) {
+  .rs-role.is-gold { color: #f5b800; }
+}
+@media (max-width: 680px) {
+  .rs-page { gap: 14px; }
+  .db-app .rs-hero { flex-wrap: wrap; padding: 18px; gap: 14px; }
+  .rs-hero-icon { width: 48px; height: 48px; }
+  .db-app .rs-hero > .db-btn { width: 100%; }
+  .rs-people { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .rs-person { flex-direction: row; gap: 12px; padding: 12px 0; border: 0; border-top: 1px solid var(--db-line); border-radius: 0; background: none; text-align: left; }
+  .rs-person:first-child { border-top: 0; padding-top: 0; }
+  .rs-person:last-child { padding-bottom: 0; }
+  .rs-person .db-avatar { width: 44px !important; height: 44px !important; font-size: 18px !important; }
+  .rs-person-info { flex: 1; }
+  .rs-more { position: static; margin: 0 -10px 0 -8px; }
+  .db-app .rs-requests .db-member { flex-wrap: wrap; }
+  .rs-requests .db-member-info { flex-basis: calc(100% - 52px); }
+  .rs-requests .db-request-actions { flex-basis: 100%; padding-left: 50px; }
+}
+@media (max-width: 480px) {
+  .db-app .rs-hero-name h2 { font-size: 18px; }
+  .rs-hero .rs-input { flex-basis: 100%; }
+}

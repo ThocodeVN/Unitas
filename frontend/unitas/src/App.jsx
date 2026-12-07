@@ -9,7 +9,6 @@ import Home from "./pages/Home";
 const ForgotPassword = lazy(() => import("./pages/ForgotPassword"));
 const ResetPassword = lazy(() => import("./pages/ResetPassword"));
 const Dashboard = lazy(() => import("./pages/Dashboard"));
-const RoomMembers = lazy(() => import("./pages/RoomMembers"));
 const RoomSettings = lazy(() => import("./pages/RoomSettings"));
 const CommonFund = lazy(() => import("./pages/CommonFund"));
 const ViecPhong = lazy(() => import("./pages/ViecPhong"));
@@ -47,7 +46,7 @@ export default function App() {
         <Route path="chi-tieu" element={<Navigate to="/giao-dich" replace />} />
         <Route path="thong-ke" element={<Statistics />} />
         <Route path="viec-phong" element={<ViecPhong />} />
-        <Route path="thanh-vien" element={<RoomMembers />} />
+        <Route path="thanh-vien" element={<Navigate to="/cai-dat" replace />} />
         <Route path="cai-dat" element={<RoomSettings />} />
       </Route>
       <Route path="*" element={<Navigate to="/login" replace />} />

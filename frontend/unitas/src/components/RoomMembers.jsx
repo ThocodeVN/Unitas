@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { useOutletContext } from "react-router-dom";
-import Avatar from "../components/Avatar";
-import ConfirmDialog from "../components/ConfirmDialog";
+import Avatar from "./Avatar";
+import { Shell } from "./ProfileDialogs";
+import ConfirmDialog from "./ConfirmDialog";
 import {
   approveMember,
   rejectMember,
@@ -9,7 +10,7 @@ import {
   removeMember,
 } from "../services/roomApi";
 import { getSettlement, refundMember } from "../services/billApi";
-import { PayQrDialog } from "../components/BankQr";
+import { PayQrDialog } from "./BankQr";
 import { formatVND } from "../utils/format";
 
 const ROLE_LABEL = { TREASURER: "Thủ quỹ", MEMBER: "Thành viên" };
@@ -47,6 +48,7 @@ function SettlementDetails({ settlement: s, busy, onRefund }) {
   );
 }
 
+// Danh sách thành viên + yêu cầu tham gia, nằm trong trang Cài đặt phòng
 export default function RoomMembers() {
   const { me, room, isTreasurer, onRoomChange } = useOutletContext();
   const [busy, setBusy] = useState(false);
@@ -119,94 +121,24 @@ export default function RoomMembers() {
 
   return (
     <>
-      <section className="db-welcome">
-        <div>
-          <p className="db-eyebrow">Phòng của bạn</p>
-          <h2 className="db-welcome-title">Thành viên</h2>
-          <p className="db-hello">
-            {members.length} thành viên trong {room.roomName}.
-          </p>
-        </div>
-      </section>
-
       {error && (
         <div className="db-inline-alert" role="alert">
           {error}
         </div>
       )}
 
-      <div className={isTreasurer ? "db-grid2 db-member-panels" : undefined}>
-        <section className="db-card">
-          <div className="db-card-heading">
-            <h2>Danh sách thành viên</h2>
-            <span className="db-status">{members.length} người</span>
-          </div>
-          <ul className="db-members">
-            {members.map((member) => {
-              const isMe = same(member._id, me._id);
-              return (
-                <li className="db-member" key={member._id}>
-                  <Avatar
-                    user={
-                      isMe
-                        ? { ...member, avatar: me.avatar, fullName: me.fullName }
-                        : member
-                    }
-                    size={40}
-                  />
-                  <div className="db-member-info">
-                    <span className="db-member-name">
-                      {member.fullName}
-                      {isMe && <span className="db-you">Bạn</span>}
-                    </span>
-                    <span className="db-member-sub">@{member.username}</span>
-                  </div>
-                  <span
-                    className={`db-badge ${member.roleInRoom === "TREASURER" ? "db-badge--gold" : ""}`}
-                  >
-                    {ROLE_LABEL[member.roleInRoom] || "Thành viên"}
-                  </span>
-                  {isTreasurer && !isMe && (
-                    <>
-                      <button
-                        className="db-btn db-btn--ghost db-btn--sm"
-                        type="button"
-                        disabled={busy}
-                        onClick={() => setDialog({ type: "transfer", member })}
-                      >
-                        Chuyển quyền
-                      </button>
-                      <button
-                        className="db-btn db-btn--outline-danger db-btn--sm"
-                        type="button"
-                        disabled={busy}
-                        onClick={() => setDialog({ type: "remove", member })}
-                      >
-                        Mời ra
-                      </button>
-                    </>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-
-        {isTreasurer && (
-        <section className="db-card">
+        {isTreasurer && requests.length > 0 && (
+        <section className="db-card rs-requests">
           <div className="db-card-heading">
             <h2>Yêu cầu tham gia</h2>
             <span className="db-status">{requests.length} đang chờ</span>
           </div>
-          {requests.length === 0 ? (
-            <p className="db-empty">Không có yêu cầu nào đang chờ duyệt.</p>
-          ) : (
             <ul className="db-members">
               {requests.map((request) => (
                 <li className="db-member" key={request._id}>
                   <Avatar user={request} size={38} />
                   <div className="db-member-info">
-                    <span className="db-member-name">{request.fullName}</span>
+                    <span className="db-member-name"><span>{request.fullName}</span></span>
                     <span className="db-member-sub">@{request.username}</span>
                   </div>
                   <div className="db-request-actions">
@@ -232,10 +164,41 @@ export default function RoomMembers() {
                 </li>
               ))}
             </ul>
-          )}
         </section>
         )}
-      </div>
+
+      <section className="db-card">
+        <div className="db-card-heading">
+          <h2>Thành viên <small className="rs-count">{members.length} người</small></h2>
+        </div>
+        <ul className="rs-people">
+          {members.map((member) => {
+            const isMe = same(member._id, me._id);
+            return (
+              <li className="rs-person" key={member._id}>
+                <Avatar user={isMe ? { ...member, avatar: me.avatar, fullName: me.fullName } : member} size={64} />
+                <div className="rs-person-info">
+                  <strong>{member.fullName}{isMe ? " (bạn)" : ""}</strong>
+                  <small>@{member.username}</small>
+                </div>
+                <span className={`rs-role${member.roleInRoom === "TREASURER" ? " is-gold" : ""}`}>{ROLE_LABEL[member.roleInRoom] || "Thành viên"}</span>
+                {isTreasurer && !isMe && (
+                  <button className="rs-more" type="button" aria-label={`Tùy chọn cho ${member.fullName}`} disabled={busy} onClick={() => setDialog({ type: "menu", member })}>⋯</button>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+
+      {dialog?.type === "menu" && (
+        <Shell id="rs-menu-title" title={dialog.member.fullName} subtitle={`@${dialog.member.username}`} onClose={() => setDialog(null)}>
+          <div className="pf-body rs-sheet">
+            <button className="pf-btn pf-btn--ghost" type="button" onClick={() => setDialog({ type: "transfer", member: dialog.member })}>Chuyển quyền thủ quỹ</button>
+            <button className="pf-btn pf-btn--ghost is-danger" type="button" onClick={() => setDialog({ type: "remove", member: dialog.member })}>Mời ra khỏi phòng</button>
+          </div>
+        </Shell>
+      )}
 
       {dialog?.type === "remove" && (
         <ConfirmDialog

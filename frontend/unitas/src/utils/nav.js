@@ -11,7 +11,6 @@ export const NAV = [
     ],
   },
   { label: "Việc phòng", to: "/viec-phong", icon: "task" },
-  { label: "Thành viên", to: "/thanh-vien", icon: "users" },
   { label: "Cài đặt phòng", to: "/cai-dat", icon: "gear" },
 ];
 
