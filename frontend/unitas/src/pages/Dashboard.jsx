@@ -4,6 +4,7 @@ import Avatar from "../components/Avatar";
 import Icon from "../components/Icon";
 import { PayQrDialog } from "../components/BankQr";
 import { formatVND } from "../utils/format";
+import { autoPayNote } from "../utils/vietqr";
 import { getDashboardSummary } from "../services/dashboardApi";
 import { createPayment } from "../services/billApi";
 import { useAutoPaid } from "../utils/useAutoPaid";
@@ -111,7 +112,7 @@ export default function Dashboard() {
   const owing = (bill?.members || []).filter((m) => !m.isMe && (m.state === "due" || m.state === "pending"));
   const weekDays = summary?.myWeek ? Array.from({ length: 7 }, (_, i) => addDays(summary.myWeek.monday, i)) : [];
   const autoPay = Boolean(bill?.autoPay && !isTreasurer);
-  const payNote = bill?.autoPay ? `${bill.payCode} ${me?.username || ""}`.trim() : `UNITAS ${summary?.inviteCode || room.inviteCode || ""} ${bill?.period || ""} ${me?.username || ""} ${my?.remaining || 0}`.replace(/\s+/g, " ").trim();
+  const payNote = bill?.autoPay ? autoPayNote(bill.treasurerBank, bill.payCode, me?.username) : `UNITAS ${summary?.inviteCode || room.inviteCode || ""} ${bill?.period || ""} ${me?.username || ""} ${my?.remaining || 0}`.replace(/\s+/g, " ").trim();
 
   const paidDone = (message) => {
     setPayOpen(false);

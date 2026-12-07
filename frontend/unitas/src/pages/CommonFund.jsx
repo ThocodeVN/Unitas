@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link, useOutletContext } from "react-router-dom";
 import { VietQrImage, BankAccountDialog } from "../components/BankQr";
 import { Shell } from "../components/ProfileDialogs";
-import { bankByBin } from "../utils/vietqr";
+import { autoPayNote, bankByBin } from "../utils/vietqr";
 import { formatVND } from "../utils/format";
 import {
   approveAdjustment,
@@ -208,7 +208,7 @@ export default function CommonFund() {
               )
             )}
           </section>
-          <ReceiveCard treasurer={fund.treasurer} isTreasurer={isTreasurer} autoPay={bill?.autoPay} onEdit={() => setDialog("bank")} onSepay={() => setDialog("sepay")} onNotice={setNotice} />
+          <ReceiveCard treasurer={fund.treasurer} isTreasurer={isTreasurer} autoPay={bill?.autoPay} note={bill?.autoPay ? autoPayNote(fund.treasurer?.bank, bill.payCode, me?.username) : ""} onEdit={() => setDialog("bank")} onSepay={() => setDialog("sepay")} onNotice={setNotice} />
         </div>
 
         <div className="fn-col">
@@ -253,7 +253,7 @@ export default function CommonFund() {
 }
 
 // ---------- Chuyển tiền vào quỹ: tài khoản NHẬN tiền của thủ quỹ ----------
-function ReceiveCard({ treasurer, isTreasurer, autoPay, onEdit, onSepay, onNotice }) {
+function ReceiveCard({ treasurer, isTreasurer, autoPay, note, onEdit, onSepay, onNotice }) {
   const [copied, setCopied] = useState(false);
   const bank = treasurer?.bank;
   const info = bankByBin(bank?.bin);
@@ -276,11 +276,12 @@ function ReceiveCard({ treasurer, isTreasurer, autoPay, onEdit, onSepay, onNotic
       </header>
       {bank?.account && info ? (
         <div className="fn-receive">
-          <VietQrImage bank={bank} size={148} />
+          <VietQrImage bank={bank} note={note} size={148} />
           <div className="fn-receive-info">
             <small>{info.name}</small>
             <strong>{bank.account}</strong>
             <span>{bank.holder}</span>
+            {note && <small>Nội dung: {note}</small>}
             <button className="fn-btn fn-btn--ghost fn-btn--sm" type="button" onClick={copy}>{copied ? "✓ Đã chép" : "Chép số tài khoản"}</button>
           </div>
         </div>
