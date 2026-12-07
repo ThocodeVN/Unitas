@@ -77,6 +77,12 @@
     transform: scale(0.9);
   }
 
+  /* Menu tài khoản / thông báo nằm trong thanh đầu trang (z-index 20):
+     đang mở thì nâng cả thanh lên, kẻo thanh tab che mất nút Đăng xuất */
+  .db-app .db-top:has(.um-panel, .db-pop.show) {
+    z-index: 45;
+  }
+
   /* Đã có tab "Thêm" thay cho nút ☰ (thêm .db-top cho mạnh hơn dashboardShell.css nạp sau) */
   .db-app .db-top .db-burger {
     display: none;
