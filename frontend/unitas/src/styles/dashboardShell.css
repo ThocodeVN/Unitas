@@ -218,7 +218,8 @@
   display: flex;
   align-items: center;
   gap: 14px;
-  padding: 18px 28px;
+  /* màn rộng: thẳng hàng với nội dung bên dưới (.db-view tối đa 1320px) */
+  padding: 18px max(28px, calc((100% - 1320px) / 2 + 28px));
   background: color-mix(in srgb, var(--db-bg) 88%, transparent);
   backdrop-filter: blur(8px);
 }
@@ -227,6 +228,24 @@
   margin: 0;
   font-size: 20px;
   font-weight: 700;
+}
+
+/* Lời chào trên thanh đầu trang (Tổng quan) */
+.db-app .db-greet {
+  min-width: 0;
+}
+
+.db-app .db-greet h1,
+.db-app .db-greet p {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.db-app .db-greet p {
+  margin: 2px 0 0;
+  color: var(--db-muted);
+  font-size: 13px;
 }
 
 .db-app .db-sp {
@@ -871,6 +890,19 @@
 
   .db-app .db-top h1 {
     font-size: 18px;
+  }
+
+  /* Lời chào dài: lấy hết chỗ trống và thu chữ lại một chút */
+  .db-app .db-top .db-greet h1 {
+    font-size: 16px;
+  }
+
+  .db-app .db-greet {
+    flex: 1;
+  }
+
+  .db-app .db-greet + .db-sp {
+    display: none;
   }
 
   .db-app .db-due-row {

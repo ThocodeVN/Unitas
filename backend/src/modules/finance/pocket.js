@@ -1,4 +1,5 @@
 import Bill from "./billModel.js";
+import Expense from "./expenseModel.js";
 
 // Khoản "trả trước" (Expense.source = "MEMBER"): thành viên tự trả tiền túi cho việc chung.
 // Quy tắc chung cho cả app:
@@ -25,6 +26,18 @@ export const pocketCreditQuery = (roomId) => ({
 export const creditPeriod = (expense) => periodOf(expense.approvedAt || expense.createdAt);
 
 export const isApproved = (expense) => expense.approval !== "PENDING" && expense.approval !== "REJECTED";
+
+// Mọi khoản trả trước quỹ chưa trả lại (kể cả đang chờ duyệt, trừ khoản bị từ chối)
+// và chưa được trừ vào một kỳ đã chốt: tiền quỹ đang giữ hộ người trả trước.
+export async function openPockets(roomId) {
+  const [list, last] = await Promise.all([
+    Expense.find({ room: roomId, source: "MEMBER", deletedAt: null, reimbursedAt: null, approval: { $ne: "REJECTED" } })
+      .select("createdBy amount approval refundPreference approvedAt createdAt")
+      .lean(),
+    Bill.findOne({ room: roomId, usesItems: true, closedAt: { $ne: null } }).sort({ period: -1 }).select("period").lean(),
+  ]);
+  return list.filter((e) => !isApproved(e) || !last || last.period <= creditPeriod(e));
+}
 
 // Đã được trừ vào tiền đóng của một kỳ đã chốt chưa
 export async function isApplied(roomId, expense) {

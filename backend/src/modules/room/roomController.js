@@ -4,7 +4,6 @@ import Room from "./roomModel.js";
 import User from "../../models/User.js";
 import { billSummary, livingView } from "../finance/billController.js";
 import Expense from "../finance/expenseModel.js";
-import Transaction from "../finance/transactionModel.js";
 import { monthSpent } from "../finance/expenseController.js";
 import { todayDuties, todayVN } from "../duty/dutyController.js";
 import Duty from "../duty/dutyModel.js";
@@ -164,7 +163,7 @@ export async function getDashboardSummary(req, res) {
   const sunday = new Date(new Date(`${monday}T00:00:00Z`).getTime() + 6 * 86_400_000).toISOString().slice(0, 10);
 
   // Mọi truy vấn còn lại độc lập với nhau: chạy cùng một lượt
-  const [byCategory, prev, breakdown, myWeek, txs, doneDuties, spent, duties, hasItemBill, hasDuty] = await Promise.all([
+  const [byCategory, prev, breakdown, myWeek, spent, duties, hasItemBill, hasDuty] = await Promise.all([
     Expense.aggregate([
       { $match: { ...alive, date: { $gte: monthStart(month), $lt: monthStart(shift(month, 1)) } } },
       { $group: { _id: "$category", amount: { $sum: "$amount" } } },
@@ -176,17 +175,6 @@ export async function getDashboardSummary(req, res) {
     ]),
     livingView(room._id),
     Duty.find({ room: room._id, assignee: user._id, date: { $gte: monday, $lte: sunday } }).select("title date status").lean(),
-    Transaction.find({ room: room._id, voidedAt: null, kind: { $ne: "TRANSFER" } })
-      .sort({ createdAt: -1 })
-      .limit(6)
-      .populate("member", "fullName")
-      .populate("createdBy", "fullName")
-      .lean(),
-    Duty.find({ room: room._id, status: "DONE", doneAt: { $gte: new Date(Date.now() - 7 * 86_400_000) } })
-      .sort({ doneAt: -1 })
-      .limit(6)
-      .populate("assignee", "fullName")
-      .lean(),
     monthSpent(room._id),
     todayDuties(room._id),
     isTreasurer && !bill.feeTotal
@@ -194,29 +182,6 @@ export async function getDashboardSummary(req, res) {
       : null,
     isTreasurer ? Duty.exists({ room: room._id }) : null,
   ]);
-
-  // Hoạt động gần đây: tiền vào / ra quỹ + việc trực đã làm xong, mới nhất trước
-  const activity = [
-    ...txs.map((t) => ({
-      id: String(t._id),
-      at: t.createdAt,
-      type: t.type === "IN" ? "IN" : "OUT",
-      who: t.type === "IN" ? t.member?.fullName || t.createdBy?.fullName || "" : t.createdBy?.fullName || "",
-      text: t.description,
-      amount: t.amount,
-      link: t.type === "IN" ? "/thanh-toan" : "/giao-dich",
-    })),
-    ...doneDuties.map((x) => ({
-      id: String(x._id),
-      at: x.doneAt,
-      type: "DUTY",
-      who: x.assignee?.fullName || "",
-      text: `Đã làm xong "${x.title}"`,
-      link: "/viec-phong",
-    })),
-  ]
-    .sort((a, b) => new Date(b.at) - new Date(a.at))
-    .slice(0, 6);
 
   // Phòng mới: các bước thủ quỹ cần làm để bắt đầu dùng (trang Tổng quan hiện danh sách tới khi xong hết)
   const setup = isTreasurer
@@ -250,13 +215,13 @@ export async function getDashboardSummary(req, res) {
       daysLeft: bill.daysLeft,
       members: bill.members || [],
       my: bill.my || null,
-      latestTopup: bill.latestTopup || null,
       treasurerBank: bill.treasurerBank || null,
+      autoPay: Boolean(bill.autoPay),
+      payCode: bill.payCode || "",
     },
     dueSoon: bill.dueSoon,
     duties,
     myWeek: { monday, days: myWeek.map((x) => ({ date: x.date, title: x.title, status: x.status })) },
-    activity,
   });
 }
 

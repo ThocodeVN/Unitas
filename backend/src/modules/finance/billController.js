@@ -3,7 +3,10 @@ import Room from "../room/roomModel.js";
 import Bill from "./billModel.js";
 import Transaction from "./transactionModel.js";
 import Expense from "./expenseModel.js";
-import { creditPeriod, pocketCreditQuery } from "./pocket.js";
+import BankTransaction from "./bankTransactionModel.js";
+import { payCode } from "./payCode.js";
+import { sepayActive } from "./sepay.js";
+import { creditPeriod, isApproved, openPockets, pocketCreditQuery } from "./pocket.js";
 import { changeFund, parseSource } from "./fundBalance.js";
 import { notify, notifyRoom, notifyTreasurer, vnd } from "../notification/notify.js";
 import { publicBank } from "../../utils/banks.js";
@@ -22,7 +25,7 @@ const PERIOD_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const REMINDER_DAYS = [7, 5, 3, 1, 0];
 const MAX_ITEMS = 20;
-const MAX_PAYMENT = 100_000_000;
+export const MAX_PAYMENT = 100_000_000;
 
 export const todayVN = () => new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(new Date());
 const currentPeriod = () => todayVN().slice(0, 7);
@@ -180,7 +183,7 @@ export async function carryBefore(roomId, period) {
 // ======================================================================
 //  Tạo kỳ (tự tạo khi xem lần đầu) và dựng số liệu
 // ======================================================================
-async function getOrCreateBill(roomId, period) {
+export async function getOrCreateBill(roomId, period) {
   const existing = await Bill.findOne({ room: roomId, period });
   if (existing) return existing;
 
@@ -282,24 +285,34 @@ async function rentHeld(roomId) {
 
 // Số dư quỹ chia làm 3 phần (cộng lại đúng bằng số dư):
 //   rentHeld:   tiền nhà đã thu, chờ trả chủ trọ
-//   memberOwed: quỹ giữ hộ thành viên (đóng dư, khoản trả trước đã duyệt mà chưa trả lại / chưa trừ)
+//   memberOwed: quỹ giữ hộ thành viên (đóng dư + khoản trả trước chưa trả lại / chưa trừ, kể cả đang chờ duyệt)
+//   pocketTodo: khoản trả trước thủ quỹ cần duyệt hoặc trả lại ngay { count, amount }
 //   balance:    quỹ sinh hoạt còn dùng được = phần còn lại. Âm = đã tiêu lấn sang tiền nhà / tiền của người khác.
 // Không reset theo tháng: cuối tháng còn dư thì tháng sau dùng tiếp.
 export async function livingView(roomId) {
   const room = await Room.findById(roomId).select("fundBalance livingAlert").lean();
   if (!room) return null;
   const held = await rentHeld(roomId);
-  const owedList = Object.values(await carryBefore(roomId, "9999-12")).filter((v) => v > 0);
-  const owed = owedList.reduce((s, v) => s + v, 0);
+  const [carry, pockets] = await Promise.all([carryBefore(roomId, "9999-12"), openPockets(roomId)]);
+  // Khoản trả trước luôn tính đủ, không bị tiền nhà người đó còn nợ che mất:
+  // tách ra khỏi phần dư / nợ (carryBefore đã cộng khoản đã duyệt), rồi cộng lại nguyên số
+  const owedBy = {};
+  for (const e of pockets) if (isApproved(e)) carry[String(e.createdBy)] = (carry[String(e.createdBy)] || 0) - e.amount;
+  for (const [id, v] of Object.entries(carry)) if (v > 0) owedBy[id] = v;
+  for (const e of pockets) owedBy[String(e.createdBy)] = (owedBy[String(e.createdBy)] || 0) + e.amount;
+  const owedList = Object.values(owedBy);
+  const owed = sum(owedList);
+  const todo = pockets.filter((e) => !isApproved(e) || e.refundPreference === "NOW");
+  const pocketTodo = { count: todo.length, amount: sum(todo, (e) => e.amount) };
   const fund = room.fundBalance ?? 0;
   const balance = fund - held - owed;
   const alertAt = room.livingAlert ?? 100_000;
-  return { fund, balance, rentHeld: held, memberOwed: owed, memberOwedCount: owedList.length, alertAt, low: balance < alertAt };
+  return { fund, balance, rentHeld: held, memberOwed: owed, memberOwedCount: owedList.length, pocketTodo, alertAt, low: balance < alertAt };
 }
 
 // Dựng toàn bộ số liệu của kỳ cho giao diện
 async function buildView(bill, viewer) {
-  const room = await Room.findById(bill.room).populate("listMember", "fullName username avatar roleInRoom bank");
+  const room = await Room.findById(bill.room).select("+sepay").populate("listMember", "fullName username avatar roleInRoom bank");
   const current = (room?.listMember || []).filter(Boolean);
   const closed = Boolean(bill.closedAt);
   const ids = obligatedIds(bill, current.map((m) => String(m._id)));
@@ -466,6 +479,9 @@ async function buildView(bill, viewer) {
     isTreasurer,
     // Tài khoản nhận tiền của thủ quỹ: mọi người trong phòng dùng để tạo mã VietQR khi đóng tiền
     treasurerBank: publicBank(current.find((m) => m.roleInRoom === "TREASURER")?.bank),
+    // Đã nối SePay: chuyển khoản kèm mã riêng payCode thì app tự xác nhận
+    autoPay: sepayActive(room, current.find((m) => m.roleInRoom === "TREASURER")),
+    payCode: viewer ? payCode(bill.room, viewer._id) : "",
     closed,
     closedAt: closed ? bill.closedAt : null,
     closedBy: closed ? current.find((m) => same(m._id, bill.closedBy))?.fullName || "Thủ quỹ" : "",
@@ -515,7 +531,7 @@ export async function billSummary(roomId, viewer, period = currentPeriod()) {
     memberCount: view.members.length,
     dueSoon,
     closed: view.closed,
-    // Trang Tổng quan: ai đã đóng, phần của người xem, đợt góp gần nhất, tài khoản nhận tiền
+    // Trang Tổng quan: ai đã đóng, phần của người xem, tài khoản nhận tiền
     members: view.members.map((m) => ({
       userId: m.userId,
       fullName: m.fullName,
@@ -532,22 +548,16 @@ export async function billSummary(roomId, viewer, period = currentPeriod()) {
         pending: me.pending,
         paid: me.paid,
         creditNext: me.creditNext,
-        // Các dòng tạo nên số phải đóng + 3 lần đóng gần nhất (thẻ "Tiền nhà của bạn" ở Tổng quan)
-        rentDue: me.rentDue || 0,
-        fundCreditShare: me.fundCreditShare || 0,
-        topupDue: me.topupDue || 0,
-        carry: me.carry || 0,
+        // 5 lần đóng gần nhất (thẻ "Tiền nhà của bạn" ở Tổng quan)
         recent: view.payments
           .filter((p) => same(p.user._id, me.userId) && p.status !== "REJECTED")
-          .slice(0, 3)
+          .slice(0, 5)
           .map((p) => ({ amount: p.amount, status: p.status, at: p.resolvedAt || p.createdAt })),
       };
     })(),
-    latestTopup: (() => {
-      const t = view.fees.filter((f) => f.topup).at(-1);
-      return t ? { name: t.name, unitAmount: t.unitAmount, addedAt: t.addedAt } : null;
-    })(),
     treasurerBank: view.treasurerBank,
+    autoPay: view.autoPay,
+    payCode: view.payCode,
   };
 }
 
@@ -1054,6 +1064,13 @@ export async function createPayment(req, res) {
   const amount = readAmount(req.body?.amount ?? sum(Array.isArray(req.body?.fees) ? req.body.fees : [], (f) => Number(f?.amount) || 0));
   if (!amount) return res.status(400).json({ message: "Số tiền đóng phải là số nguyên lớn hơn 0" });
 
+  // Tiền này SePay vừa tự ghi nhận rồi (bấm báo sau khi đã chuyển): không ghi lần hai
+  const auto = await BankTransaction.findOneAndUpdate(
+    { room: bill.room, user: user._id, amount, status: "MATCHED", created: true, reported: false, createdAt: { $gte: new Date(Date.now() - 86_400_000) } },
+    { $set: { reported: true } },
+  );
+  if (auto) return res.json({ bill: view, auto: true });
+
   const isTreasurer = user.roleInRoom === "TREASURER";
   const source = parseSource(req.body?.source) || "ACCOUNT";
   const payment = {
@@ -1355,8 +1372,8 @@ export async function saveLivingAlert(req, res) {
 // ======================================================================
 //  Thủ quỹ trả tiền nhà cho chủ trọ (kèm hóa đơn để cả phòng xem)
 // ======================================================================
-// POST /api/finance/bills/:period/landlord { amount, source: CASH|ACCOUNT|MEMBER, image, note? } -> { bill, fundBalance }
-// Ghi một khoản chi "Tiền nhà" từ quỹ (MEMBER = thủ quỹ ứng tiền túi trả trước, quỹ nợ lại thủ quỹ).
+// POST /api/finance/bills/:period/landlord { amount, image, note? } -> { bill, fundBalance }
+// Ghi một khoản chi "Tiền nhà", luôn trả từ quỹ.
 export async function payLandlord(req, res) {
   if (!requireRoom(req, res, true)) return;
   const user = req.user;
@@ -1367,9 +1384,11 @@ export async function payLandlord(req, res) {
   if (!Number.isInteger(amount) || amount < 1 || amount > 1_000_000_000) {
     return res.status(400).json({ message: "Số tiền đã trả chủ nhà không hợp lệ" });
   }
-  const rawSource = String(req.body?.source ?? "").toUpperCase();
-  const source = rawSource === "MEMBER" ? "MEMBER" : parseSource(rawSource);
-  if (!source) return res.status(400).json({ message: "Chọn trả bằng tiền mặt, chuyển khoản hay tiền túi" });
+  // Bản web cũ còn mở có thể vẫn gửi "tiền túi": từ chối để không trừ nhầm quỹ
+  if (String(req.body?.source ?? "").toUpperCase() === "MEMBER") {
+    return res.status(400).json({ message: "Tiền nhà chỉ trả từ quỹ. Hãy tải lại trang" });
+  }
+  const source = parseSource();
   const image = String(req.body?.image ?? "");
   if (!image) return res.status(400).json({ message: "Hãy chụp hóa đơn hoặc ảnh chuyển khoản để cả phòng xem" });
   if (!/^data:image\/(jpeg|png|webp);base64,/.test(image) && !isStoredUrl(image)) {
@@ -1399,32 +1418,26 @@ export async function payLandlord(req, res) {
   };
 
   let expense;
-  let fundBalance = null;
-  if (source === "MEMBER") {
-    // Thủ quỹ ứng tiền túi: quỹ nợ lại thủ quỹ, trả lại khi thu đủ (mục Khoản trả trước)
-    expense = await Expense.create({ ...base, approval: "APPROVED", approvedAt: new Date(), approvedBy: user._id, refundPreference: "NOW" });
-  } else {
-    const room = await changeFund(user.roomJoined, source, -amount);
-    if (!room) {
-      const r = await Room.findById(user.roomJoined).select("fundBalance").lean();
-      const have = r?.fundBalance ?? 0;
-      return res.status(409).json({
-        message: `Quỹ chỉ còn ${vnd(have)}, chưa đủ ${vnd(amount)}. Nếu bạn đã ứng tiền túi trả trước, hãy chọn "Tiền túi của tôi"`,
-      });
-    }
-    let tx = null;
-    try {
-      tx = await Transaction.create({ room: room._id, type: "OUT", amount, source, description: title, createdBy: user._id });
-      expense = await Expense.create({ ...base, transaction: tx._id });
-      await Room.updateOne({ _id: room._id }, { $push: { transactionHistory: tx._id } });
-    } catch (err) {
-      await changeFund(room._id, source, amount);
-      if (tx) await Transaction.deleteOne({ _id: tx._id });
-      if (expense) await Expense.deleteOne({ _id: expense._id });
-      throw err;
-    }
-    fundBalance = room.fundBalance;
+  const room = await changeFund(user.roomJoined, source, -amount);
+  if (!room) {
+    const r = await Room.findById(user.roomJoined).select("fundBalance").lean();
+    const have = r?.fundBalance ?? 0;
+    return res.status(409).json({
+      message: `Quỹ chỉ còn ${vnd(have)}, chưa đủ ${vnd(amount)}.`,
+    });
   }
+  let tx = null;
+  try {
+    tx = await Transaction.create({ room: room._id, type: "OUT", amount, source, description: title, createdBy: user._id });
+    expense = await Expense.create({ ...base, transaction: tx._id });
+    await Room.updateOne({ _id: room._id }, { $push: { transactionHistory: tx._id } });
+  } catch (err) {
+    await changeFund(room._id, source, amount);
+    if (tx) await Transaction.deleteOne({ _id: tx._id });
+    if (expense) await Expense.deleteOne({ _id: expense._id });
+    throw err;
+  }
+  const fundBalance = room.fundBalance;
 
   // Chỉ một lần cho mỗi kỳ (hai lần bấm cùng lúc: lần sau hoàn lại)
   const claimed = await Bill.findOneAndUpdate(
@@ -1433,16 +1446,15 @@ export async function payLandlord(req, res) {
     { returnDocument: "after" },
   );
   if (!claimed) {
-    if (source !== "MEMBER") await changeFund(user.roomJoined, source, amount);
+    await changeFund(user.roomJoined, source, amount);
     if (expense.transaction) await Transaction.deleteOne({ _id: expense.transaction });
     await Expense.deleteOne({ _id: expense._id });
     return res.status(409).json({ message: "Kỳ này đã ghi trả chủ nhà rồi" });
   }
 
-  const how = source === "MEMBER" ? "thủ quỹ ứng tiền túi" : "từ quỹ";
   await notifyRoom(user.roomJoined, {
     type: "FUND",
-    message: `Thủ quỹ ${user.fullName} đã trả chủ nhà ${vnd(amount)} tiền nhà ${periodLabel(period)} (${how}), kèm ảnh hóa đơn. Vào Thanh toán để xem`,
+    message: `Thủ quỹ ${user.fullName} đã trả chủ nhà ${vnd(amount)} tiền nhà ${periodLabel(period)} (từ quỹ), kèm ảnh hóa đơn. Vào Thanh toán để xem`,
     self: `Bạn đã ghi trả chủ nhà ${vnd(amount)} tiền nhà ${periodLabel(period)}`,
     link: "/thanh-toan",
     actor: user._id,

@@ -11,6 +11,7 @@ import {
   saveSchedule,
   saveSplit,
 } from "../../services/billApi";
+import { useAutoPaid } from "../../utils/useAutoPaid";
 import { MoneyInput, monthTitle, pickImage } from "./kit";
 
 // Các hộp thoại của trang Tài chính. Dùng chung khung Shell (nền tối) như mọi hộp thoại khác của app.
@@ -49,21 +50,23 @@ function useSubmit() {
 
 // ---------- Đóng tiền: nhập số tiền, quét mã QR của thủ quỹ, báo đã chuyển ----------
 // Thủ quỹ tự đóng thì ghi nhận luôn (không cần xác nhận)
-export function PayDialog({ period, remaining, bank, transferCode, isTreasurer, onClose, onDone }) {
+export function PayDialog({ period, remaining, bank, transferCode, autoPay, isTreasurer, onClose, onDone, onPaid }) {
   const [amount, setAmount] = useState(String(remaining || ""));
   const { busy, error, setError, run } = useSubmit();
   const value = Number(amount) || 0;
-  const note = `${transferCode} ${value || ""}`.trim();
+  const note = autoPay ? transferCode : `${transferCode} ${value || ""}`.trim();
+  useAutoPaid(Boolean(autoPay) && !busy, period, onPaid);
   const submit = (e) => {
     e.preventDefault();
     if (!value) return setError("Nhập số tiền bạn đóng.");
     run(async () => {
-      const { bill } = await createPayment(period, { amount: value, source: "ACCOUNT" });
-      onDone(bill, value);
+      const { bill, auto } = await createPayment(period, { amount: value, source: "ACCOUNT" });
+      if (auto) onPaid(bill, value);
+      else onDone(bill, value);
     });
   };
   return (
-    <Shell id="fn-pay-title" title={`Đóng tiền ${monthTitle(period).toLowerCase()}`} subtitle={isTreasurer ? "Bạn là thủ quỹ: tiền được ghi vào quỹ ngay." : "Chuyển khoản cho thủ quỹ rồi bấm “Tôi đã chuyển”."} busy={busy} onClose={onClose}>
+    <Shell id="fn-pay-title" title={`Đóng tiền ${monthTitle(period).toLowerCase()}`} subtitle={isTreasurer ? "Bạn là thủ quỹ: tiền được ghi vào quỹ ngay." : autoPay ? "Quét mã và chuyển khoản, app tự ghi nhận." : "Chuyển khoản cho thủ quỹ rồi bấm “Tôi đã chuyển”."} busy={busy} onClose={onClose}>
       <form className="pf-body fn-dlg" onSubmit={submit} noValidate>
         <label className="fn-dlg-label" htmlFor="fn-pay-amount">Số tiền đóng</label>
         <MoneyInput id="fn-pay-amount" value={amount} onChange={setAmount} />
@@ -86,9 +89,15 @@ export function PayDialog({ period, remaining, bank, transferCode, isTreasurer, 
             </p>
           )
         )}
-        {!isTreasurer && <p className="fn-dlg-hint">Tiền vào quỹ sau khi thủ quỹ xác nhận đã nhận đúng số tiền.</p>}
+        {autoPay && (
+          <>
+            <p className="fn-dlg-wait" role="status">Đang chờ tiền về. Nhớ giữ nguyên nội dung chuyển khoản.</p>
+            <p className="fn-dlg-hint">Đưa tiền mặt, hoặc chuyển rồi mà lâu chưa thấy ghi nhận? Bấm “Báo thủ quỹ”.</p>
+          </>
+        )}
+        {!isTreasurer && !autoPay && <p className="fn-dlg-hint">Tiền vào quỹ sau khi thủ quỹ xác nhận đã nhận đúng số tiền.</p>}
         <Err text={error} />
-        <Foot busy={busy} onClose={onClose} disabled={!value} submitLabel={isTreasurer ? "Ghi vào quỹ" : "Tôi đã chuyển"} busyLabel="Đang gửi…" />
+        <Foot busy={busy} onClose={onClose} disabled={!value} cancelLabel={autoPay ? "Đóng" : "Hủy"} submitLabel={isTreasurer ? "Ghi vào quỹ" : autoPay ? "Báo thủ quỹ" : "Tôi đã chuyển"} busyLabel="Đang gửi…" />
       </form>
     </Shell>
   );
@@ -153,13 +162,13 @@ export function TopupDialog({ period, memberCount, round, onClose, onDone }) {
 }
 
 // ---------- Ghi đã trả chủ nhà (bắt buộc ảnh hóa đơn) ----------
-export function LandlordDialog({ period, amountDue, onClose, onDone }) {
+export function LandlordDialog({ period, amountDue, fund, onClose, onDone }) {
   const [amount, setAmount] = useState(String(amountDue || ""));
-  const [source, setSource] = useState("ACCOUNT");
   const [image, setImage] = useState("");
   const [note, setNote] = useState("");
   const { busy, error, setError, run } = useSubmit();
   const value = Number(amount) || 0;
+  const short = value - fund; // > 0: quỹ không đủ trả
   const pick = async (file) => {
     if (!file) return;
     try {
@@ -172,9 +181,10 @@ export function LandlordDialog({ period, amountDue, onClose, onDone }) {
   const submit = (e) => {
     e.preventDefault();
     if (!value) return setError("Nhập số tiền đã trả chủ nhà.");
+    if (short > 0) return setError(`Quỹ còn thiếu ${formatVND(short)}, chưa đủ để trả chủ nhà.`);
     if (!image) return setError("Chụp hóa đơn hoặc ảnh chuyển khoản để cả phòng xem.");
     run(async () => {
-      const { bill } = await payLandlord(period, { amount: value, source, image, note: note.trim() });
+      const { bill } = await payLandlord(period, { amount: value, source: "ACCOUNT", image, note: note.trim() });
       onDone(bill);
     });
   };
@@ -192,22 +202,12 @@ export function LandlordDialog({ period, amountDue, onClose, onDone }) {
         <label className="fn-dlg-label" htmlFor="fn-landlord-amount">Số tiền đã trả</label>
         <MoneyInput id="fn-landlord-amount" value={amount} onChange={setAmount} />
         {value > 0 && value !== amountDue && <p className="fn-dlg-hint">Khác tiền nhà {formatVND(amountDue)}: ghi chú lý do bên dưới.</p>}
-        <span className="fn-dlg-label">Trả bằng</span>
-        <div className="fn-choices" role="radiogroup">
-          {[
-            { v: "ACCOUNT", t: "Tiền quỹ", s: "Quỹ chung trừ ngay" },
-            { v: "MEMBER", t: "Tiền túi của tôi", s: "Bạn ứng trước, quỹ trả lại sau" },
-          ].map((o) => (
-            <button key={o.v} type="button" role="radio" aria-checked={source === o.v} className={`fn-choice${source === o.v ? " is-on" : ""}`} onClick={() => setSource(o.v)}>
-              <strong>{o.t}</strong>
-              <small>{o.s}</small>
-            </button>
-          ))}
-        </div>
+        <div className="fn-dlg-sum"><span>Quỹ còn</span><strong>{formatVND(fund)}</strong></div>
+        {short > 0 && <p className="fn-dlg-hint is-bad">Quỹ còn thiếu {formatVND(short)}, chưa đủ để trả chủ nhà.</p>}
         <label className="fn-dlg-label" htmlFor="fn-landlord-note">Ghi chú <small>· không bắt buộc</small></label>
         <input id="fn-landlord-note" className="fn-dlg-input" maxLength={200} placeholder="VD: chủ nhà giảm 50k tiền nước" value={note} onChange={(e) => setNote(e.target.value)} />
         <Err text={error} />
-        <Foot busy={busy} onClose={onClose} disabled={!value || !image} submitLabel="Xác nhận đã trả" />
+        <Foot busy={busy} onClose={onClose} disabled={!value || !image || short > 0} submitLabel="Xác nhận đã trả" />
       </form>
     </Shell>
   );

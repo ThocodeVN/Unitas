@@ -2,16 +2,16 @@ import { useEffect, useState } from "react";
 import { PayQrDialog } from "../BankQr";
 import { formatVND } from "../../utils/format";
 import { approvePocket, listReimbursements, reimburseExpense, rejectPocket } from "../../services/billApi";
+import { Shell } from "../ProfileDialogs";
 import { Pill, shortDate } from "./kit";
 import { ReasonDialog } from "./dialogs";
 
 // Khoản thành viên tự trả tiền túi cho việc chung (ghi ở trang Giao dịch).
 // Thủ quỹ: duyệt rồi trả lại ngay, hoặc duyệt để tự trừ vào tiền đóng tháng sau.
 // Thành viên: xem khoản của mình đang ở bước nào.
-// Không có khoản nào thì không hiện gì.
-export default function PocketList({ isTreasurer, reload, onNotice, onCount }) {
+// Trên trang chỉ hiện một thẻ tóm tắt (không có khoản nào thì ẩn); bấm vào mở cửa sổ có danh sách để xử lý.
+export default function PocketList({ isTreasurer, open, onOpen, onClose, reload, onNotice, onCount, onChanged }) {
   const [data, setData] = useState(null);
-  const [tick, setTick] = useState(0);
   const [busyId, setBusyId] = useState("");
   const [error, setError] = useState("");
   const [qrFor, setQrFor] = useState(null); // { item, mode: "approve" | "pay" }
@@ -29,13 +29,14 @@ export default function PocketList({ isTreasurer, reload, onNotice, onCount }) {
     return () => {
       active = false;
     };
-  }, [reload, tick, isTreasurer, onCount]);
+  }, [reload, isTreasurer, onCount]);
 
   const pending = data?.pending || [];
   const toRefund = data?.toRefund || [];
   const rejected = data?.rejected || [];
   const offsetting = data?.offsetting || [];
-  if (!data || !(pending.length || toRefund.length || rejected.length || offsetting.length)) return null;
+  const total = pending.length + toRefund.length + rejected.length + offsetting.length;
+  if (!open && !total) return null;
 
   const act = async (item, fn, message) => {
     setBusyId(item._id);
@@ -47,7 +48,7 @@ export default function PocketList({ isTreasurer, reload, onNotice, onCount }) {
       setError(err.message);
     } finally {
       setBusyId("");
-      setTick((n) => n + 1);
+      onChanged();
     }
   };
   const finishTransfer = () => {
@@ -62,17 +63,41 @@ export default function PocketList({ isTreasurer, reload, onNotice, onCount }) {
   const title = (item) => (isTreasurer ? `${item.paidBy.fullName} · ${item.title}` : item.title);
   const wantsNow = (item) => item.refundPreference === "NOW";
 
+  const waiting = [...pending, ...toRefund];
+  const summary = [
+    pending.length && `${pending.length} chờ duyệt`,
+    toRefund.length && `${toRefund.length} chờ trả lại`,
+    offsetting.length && `${offsetting.length} trừ tháng sau`,
+    rejected.length && `${rejected.length} bị từ chối`,
+  ].filter(Boolean).join(" · ");
+
   return (
-    <section className="fn-card" id="fn-pockets">
-      <header className="fn-card-head">
-        <div>
-          <h3>{isTreasurer ? "Khoản thành viên trả trước" : "Khoản bạn trả trước"}</h3>
-          <p>{isTreasurer ? "Duyệt rồi trả lại, hoặc để tự trừ vào tiền đóng tháng sau." : "Thủ quỹ duyệt rồi trả lại, hoặc trừ vào tiền đóng tháng sau."}</p>
-        </div>
-        {data.totalOwed > 0 && <Pill tone="wait">Quỹ nợ {formatVND(data.totalOwed)}</Pill>}
-      </header>
-      {error && <p className="fn-error" role="alert">{error}</p>}
-      <ul className="fn-list">
+    <>
+      {/* Thủ quỹ có khoản cần xử lý thì đã có nút ở đầu trang, không lặp lại ở đây */}
+      {total > 0 && !(isTreasurer && waiting.length > 0) && (
+        <section className="fn-card fn-row-card">
+          <div>
+            <h3>{isTreasurer ? "Khoản thành viên trả trước" : "Khoản bạn trả trước"}</h3>
+            <p>{summary}</p>
+          </div>
+          {waiting.length > 0 && <strong>{formatVND(waiting.reduce((s, x) => s + x.amount, 0))}</strong>}
+          <button className="fn-btn fn-btn--sm fn-btn--ghost" type="button" onClick={onOpen}>Xem</button>
+        </section>
+      )}
+
+      {open && !qrFor && !rejecting && (
+        <Shell
+          id="fn-pockets-title"
+          title={isTreasurer ? "Khoản thành viên trả trước" : "Khoản bạn trả trước"}
+          subtitle={isTreasurer ? "Trả lại ngay, hoặc để tự trừ vào tiền đóng tháng sau." : "Thủ quỹ duyệt rồi trả lại, hoặc trừ vào tiền đóng tháng sau."}
+          busy={Boolean(busyId)}
+          onClose={onClose}
+        >
+          <div className="pf-body fn-pop">
+            {error && <p className="fn-error" role="alert">{error}</p>}
+            {!data && !error && <p className="fn-muted">Đang tải…</p>}
+            {data && !total && <p className="fn-muted">✓ Không còn khoản nào cần xử lý.</p>}
+            <ul className="fn-list">
         {pending.map((item) => (
           <li key={item._id} className="fn-item">
             <div className="fn-item-main">
@@ -133,6 +158,9 @@ export default function PocketList({ isTreasurer, reload, onNotice, onCount }) {
           </li>
         ))}
       </ul>
+          </div>
+        </Shell>
+      )}
 
       {qrFor && (
         <PayQrDialog
@@ -163,10 +191,10 @@ export default function PocketList({ isTreasurer, reload, onNotice, onCount }) {
             await rejectPocket(item._id, note);
             setRejecting(null);
             onNotice(`Đã báo ${item.paidBy.fullName} sửa lại khoản "${item.title}"`);
-            setTick((n) => n + 1);
+            onChanged();
           }}
         />
       )}
-    </section>
+    </>
   );
 }

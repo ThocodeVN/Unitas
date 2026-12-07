@@ -51,6 +51,7 @@ const paymentSchema = new mongoose.Schema(
     resolvedAt: { type: Date, default: null },
     resolvedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
     transaction: { type: mongoose.Schema.Types.ObjectId, ref: "Transaction", default: null },
+    bankTx: { type: mongoose.Schema.Types.ObjectId, default: undefined }, // SePay tự xác nhận (bankTransactionModel.js)
   },
   { timestamps: { createdAt: true, updatedAt: false } },
 );

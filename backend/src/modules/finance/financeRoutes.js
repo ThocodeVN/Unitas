@@ -44,6 +44,8 @@ import {
   cancelAdjustment,
 } from "./adjustmentController.js";
 
+import { connectSepay, disconnectSepay, getSepay, resolveTx, syncNow } from "./sepay.js";
+
 const router = Router();
 
 router.get("/fund", getFund);
@@ -88,6 +90,13 @@ router.post("/expenses/:id/approve", approvePocket);
 router.post("/expenses/:id/reject", rejectPocket);
 router.get("/members/:userId/settlement", getSettlement);
 router.post("/members/:userId/refund", refundMember);
+
+// Tự xác nhận tiền vào qua SePay (thủ quỹ)
+router.get("/sepay", getSepay);
+router.put("/sepay", connectSepay);
+router.delete("/sepay", disconnectSepay);
+router.post("/sepay/sync", syncNow);
+router.post("/sepay/tx/:id", resolveTx);
 
 router.get("/stats", getStats);
 

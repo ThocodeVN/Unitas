@@ -229,7 +229,7 @@ export async function createExpense(req, res) {
         type: "FUND",
         message: `${user.fullName} đã trả trước ${vnd(data.amount)} cho "${data.title}" (${want}). Vào Thanh toán để duyệt`,
         self: `Bạn đã ghi khoản trả trước ${vnd(data.amount)} cho "${data.title}", chờ thủ quỹ duyệt`,
-        link: "/thanh-toan",
+        link: "/thanh-toan?mo=tra-truoc",
         actor: user._id,
       });
     }
@@ -414,7 +414,7 @@ export async function updateExpense(req, res) {
     await notifyTreasurer(user.roomJoined, {
       type: "FUND",
       message: `${user.fullName} đã sửa khoản trả trước "${expense.title}" (${vnd(newAmount)}), cần duyệt lại. Vào Thanh toán để duyệt`,
-      link: "/thanh-toan",
+      link: "/thanh-toan?mo=tra-truoc",
       actor: user._id,
     });
   }

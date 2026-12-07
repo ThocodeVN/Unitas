@@ -113,3 +113,12 @@ export const getLandlordProof = (period) =>
 // Thủ quỹ dùng quỹ dư để trừ bớt tiền nhà kỳ này: { amount } (0 = bỏ trừ) -> { bill }
 export const saveFundCredit = (period, amount) =>
   request("PUT", `/finance/bills/${period}/fund-credit`, { amount }, "Không lưu được số trừ quỹ dư");
+
+// ---------- Tự xác nhận tiền vào qua SePay (thủ quỹ) ----------
+// -> { connected, hasBank, lastEventAt, lastIssue, webhookUrl, canSync, members, unmatched: [{ _id, amount, content, at, reason, user }] }
+export const getSepay = () => request("GET", "/finance/sepay", null, "Không tải được kết nối SePay");
+export const connectSepay = (key) => request("PUT", "/finance/sepay", { key }, "Không kết nối được SePay");
+export const disconnectSepay = () => request("DELETE", "/finance/sepay", null, "Không tắt được SePay");
+export const syncSepay = () => request("POST", "/finance/sepay/sync", null, "Không quét được lịch sử SePay");
+// userId trống = không phải tiền quỹ (hoặc đã ghi rồi)
+export const resolveBankTx = (id, userId) => request("POST", `/finance/sepay/tx/${id}`, { userId }, "Không lưu được");

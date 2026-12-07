@@ -37,10 +37,6 @@ export function getFundHistory(scale, period) {
 export const listAdjustments = () =>
   request("GET", "/finance/adjustments", null, "Không tải được yêu cầu điều chỉnh");
 
-// { source: "CASH" | "ACCOUNT", newBalance, reason } -> { adjustment, cashBalance, accountBalance }
-export const createAdjustment = (payload) =>
-  request("POST", "/finance/adjustments", payload, "Không gửi được yêu cầu");
-
 export const cancelAdjustment = (id) =>
   request("DELETE", `/finance/adjustments/${id}`, null, "Không hủy được yêu cầu");
 
