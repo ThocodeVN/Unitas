@@ -5,6 +5,7 @@ import Avatar from "../components/Avatar";
 import { Shell } from "../components/ProfileDialogs";
 import ConfirmDialog from "../components/ConfirmDialog";
 import { formatVND } from "../utils/format";
+import { autoPayNote } from "../utils/vietqr";
 import {
   closeBill,
   confirmPayment,
@@ -460,7 +461,7 @@ export default function Payment() {
           remaining={mine.remaining}
           bank={bill.treasurerBank}
           autoPay={bill.autoPay && !isTreasurer}
-          transferCode={bill.autoPay ? `${bill.payCode} ${me?.username || ""}`.trim() : `UNITAS ${room?.inviteCode || ""} ${period} ${me?.username || ""}`.replace(/\s+/g, " ").trim()}
+          transferCode={bill.autoPay ? autoPayNote(bill.treasurerBank, bill.payCode, me?.username) : `UNITAS ${room?.inviteCode || ""} ${period} ${me?.username || ""}`.replace(/\s+/g, " ").trim()}
           onPaid={(data, v) => done(data, `Quỹ đã nhận ${formatVND(v)} của bạn.`)}
           isTreasurer={isTreasurer}
           onClose={close}
