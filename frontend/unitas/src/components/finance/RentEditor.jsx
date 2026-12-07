@@ -3,6 +3,8 @@ import Icon from "../Icon";
 import { formatVND } from "../../utils/format";
 import { noAccent } from "../../utils/vietqr";
 import { saveItems, scanRentBill } from "../../services/billApi";
+import { aiReady } from "../../services/expenseApi";
+import { prepareForOcr, readImageText } from "../../utils/ocr";
 import { shrinkImage } from "./kit";
 
 // Thủ quỹ nhập / điều chỉnh các khoản tiền nhà của kỳ.
@@ -46,8 +48,14 @@ export default function RentEditor({ bill, memberCount, initialFile, onSaved, on
     try {
       let image = await shrinkImage(file);
       if (image.length > 850_000) image = await shrinkImage(file, 1200, 0.6);
-      const ocrImage = await shrinkImage(file, 2200, 0.9).catch(() => image);
-      const { items, total: printed } = await scanRentBill(bill.period, image, ocrImage);
+      // Máy chủ có AI thì chỉ cần gửi ảnh; không thì điện thoại tự đọc chữ rồi gửi kèm
+      const extra = {};
+      if (!(await aiReady())) {
+        const ocrImage = await prepareForOcr(file).catch(() => image);
+        extra.text = await readImageText(ocrImage).catch(() => "");
+        if (!extra.text && ocrImage.length < 1_000_000) extra.ocrImage = ocrImage;
+      }
+      const { items, total: printed } = await scanRentBill(bill.period, image, extra);
       setRows((list) => {
         const next = [...list];
         for (const it of items) {

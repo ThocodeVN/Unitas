@@ -539,7 +539,7 @@ export async function scanReceipt(req, res) {
     return res.status(400).json({ message: "Ảnh quá lớn, hãy chụp lại" });
   }
 
-  // Có AI (Claude hoặc Ollama trên máy): đọc ảnh và trả thẳng danh sách món (chính xác hơn nhiều với ảnh chụp)
+  // aiOnly: máy người dùng tự đọc chữ được, chỉ cần AI. Có AI (Claude hoặc Ollama trên máy): đọc ảnh và trả thẳng danh sách món (chính xác hơn nhiều với ảnh chụp)
   if (await aiEnabled()) {
     try {
       const ai = await aiReadReceipt(image, await categoryNames(req.user.roomJoined));
@@ -548,6 +548,7 @@ export async function scanReceipt(req, res) {
       console.error("AI đọc hóa đơn lỗi, chuyển sang OCR:", err.message);
     }
   }
+  if (req.body?.aiOnly) return res.json({ ai: null });
 
   try {
     // Ảnh đã phóng to + làm rõ (giao diện gửi kèm) đọc tốt hơn với Tesseract
@@ -565,6 +566,11 @@ export async function scanReceipt(req, res) {
       message: "Chưa đọc được hóa đơn lúc này (lần đầu cần Internet để tải gói tiếng Việt). Bạn thử lại hoặc nhập tay nhé.",
     });
   }
+}
+
+// GET /api/finance/ai -> { ai: true | false }  máy chủ có AI đọc hóa đơn / giọng nói không
+export async function aiStatus(req, res) {
+  return res.json({ ai: await aiEnabled() });
 }
 
 // POST /api/finance/speech/parse { text } -> { ai } | 204 khi chưa bật AI

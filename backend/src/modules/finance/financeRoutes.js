@@ -7,6 +7,7 @@ import {
   updateExpense,
   deleteExpense,
   restoreExpense,
+  aiStatus,
   scanReceipt,
   parseSpeechAi,
 } from "./expenseController.js";
@@ -59,6 +60,7 @@ router.get("/expenses/:id", getExpense);
 router.patch("/expenses/:id", updateExpense);
 router.delete("/expenses/:id", deleteExpense);
 router.post("/expenses/:id/restore", restoreExpense);
+router.get("/ai", aiStatus);
 router.post("/receipts/scan", scanReceipt);
 router.post("/speech/parse", parseSpeechAi);
 

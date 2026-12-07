@@ -6,6 +6,7 @@ import RoomSetup from "../components/RoomSetup";
 import UserMenu from "../components/UserMenu";
 import DashboardLayout from "../components/DashboardLayout";
 import { getMe, logout } from "../services/authApi";
+import { disablePush } from "../utils/push";
 import { getMyRoom } from "../services/roomApi";
 import "../styles/dashboard.css";
 
@@ -113,6 +114,7 @@ export default function Home() {
 
   const handleLogout = async () => {
     try {
+      await disablePush().catch(() => {}); // người đăng nhập sau trên máy này không nhận nhầm tin
       await logout();
     } catch {
       // Dù lỗi vẫn đưa về trang đăng nhập

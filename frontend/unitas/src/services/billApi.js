@@ -76,8 +76,8 @@ export const rejectPocket = (expenseId, note) =>
   request("POST", `/finance/expenses/${expenseId}/reject`, { note }, "Không từ chối được");
 
 // Thủ quỹ quét phiếu thu tiền phòng của chủ nhà -> { items: [{ name, amount, variable }], total, engine }
-export const scanRentBill = (period, image, ocrImage) =>
-  request("POST", `/finance/bills/${period}/scan`, { image, ocrImage }, "Không đọc được phiếu thu");
+export const scanRentBill = (period, image, { text, ocrImage } = {}) =>
+  request("POST", `/finance/bills/${period}/scan`, { image, text, ocrImage }, "Không đọc được phiếu thu");
 
 // Ảnh phiếu thu đã lưu kèm kỳ -> { image }
 export const getBillReceipt = (period) =>

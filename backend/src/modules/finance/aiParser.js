@@ -1,13 +1,14 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
-import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
+import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 
 // Dùng AI để đọc ảnh hóa đơn và hiểu câu nói khi nhập khoản chi. Thứ tự ưu tiên:
 //   1. Claude, nếu backend/.env có ANTHROPIC_API_KEY (trả phí)
 //   2. AI chạy ngay trên máy bằng Ollama (miễn phí, không cần mạng), nếu Ollama đang chạy và đã tải model
 //   3. Không có AI: app dùng Tesseract cho ảnh, bộ quy tắc cho câu nói
 
-const MODEL = "claude-opus-5-5";
+// Haiku: nhanh và rẻ nhất, đủ cho việc đọc hóa đơn. Muốn chính xác hơn thì đặt AI_MODEL=claude-sonnet-5-5
+const MODEL = process.env.AI_MODEL || "claude-haiku-5-5";
 const OLLAMA_URL = process.env.OLLAMA_URL || "http://127.0.0.1:11434";
 // Phải dùng bản "instruct" (trả lời thẳng). Bản mặc định "qwen3-vl:4b" là loại suy nghĩ dài,
 // không trả được JSON. Máy mạnh (card >= 12 GB) có thể dùng qwen3-vl:8b-instruct cho chính xác hơn.
@@ -35,7 +36,7 @@ async function localEnabled() {
 export const aiEnabled = async () => claudeEnabled() || (await localEnabled());
 
 let client = null;
-const getClient = () => (client ||= new Anthropic());
+const getClient = () => (client ||= new Anthropic({ maxRetries: 1 }));
 
 // ---------- Kết quả Claude phải trả về (được kiểm tra đúng cấu trúc) ----------
 const ItemSchema = z.object({
@@ -80,13 +81,13 @@ const systemPrompt = (categories) =>
   rules(categories);
 
 // Gọi AI (Claude nếu có khóa, không thì Ollama) -> object đã kiểm tra cấu trúc
-async function ask(content, categories) {
-  return clean(await askRaw(content, ExpenseSchema, systemPrompt(categories)), categories);
+async function ask(content, categories, effort) {
+  return clean(await askRaw(content, ExpenseSchema, systemPrompt(categories), effort), categories);
 }
 
 // Dùng chung cho mọi kiểu đọc: schema (zod) quy định kết quả, system là hướng dẫn cho AI
-async function askRaw(content, schema, system) {
-  return claudeEnabled() ? askClaude(content, schema, system) : askLocal(content, schema, system);
+async function askRaw(content, schema, system, effort = "low") {
+  return claudeEnabled() ? askClaude(content, schema, system, effort) : askLocal(content, schema, system);
 }
 
 // Ollama: chạy trên máy, ép trả JSON đúng cấu trúc schema
@@ -120,19 +121,16 @@ async function askLocal(content, schema, system) {
   }
 }
 
-async function askClaude(content, schema, system) {
-  const response = await getClient().beta.messages.parse(
+async function askClaude(content, schema, system, effort) {
+  const response = await getClient().messages.parse(
     {
       model: MODEL,
-      max_tokens: 16000,
-      // Nếu bị từ chối vì bộ lọc an toàn, máy chủ tự chạy lại bằng model dự phòng
-      betas: ["server-side-fallback-2026-07-01"],
-      fallbacks: "default",
+      max_tokens: 8000,
       system,
       messages: [{ role: "user", content }],
-      output_config: { format: betaZodOutputFormat(schema) },
+      output_config: { effort, format: zodOutputFormat(schema) },
     },
-    { timeout: 90_000 },
+    { timeout: 40_000 },
   );
 
   if (response.stop_reason === "refusal") throw new Error("AI từ chối xử lý nội dung này");
@@ -228,14 +226,24 @@ function clean(out, categories) {
 export async function aiReadReceipt(dataUrl, categories) {
   const [, mediaType, data] = String(dataUrl).match(/^data:(image\/(?:jpeg|png|webp));base64,(.+)$/) || [];
   if (!data) throw new Error("Ảnh hóa đơn không hợp lệ");
-  return ask(
-    [
-      { type: "image", source: { type: "base64", media_type: mediaType, data } },
-      { type: "text", text: "Đây là ảnh một hóa đơn mua hàng. Hãy trích xuất các món theo quy tắc." },
-    ],
-    categories,
-  );
+  const content = [
+    { type: "image", source: { type: "base64", media_type: mediaType, data } },
+    {
+      type: "text",
+      text:
+        "Đây là ảnh một hóa đơn mua hàng. Hãy trích xuất các món theo quy tắc. " +
+        "Tổng thành tiền các món trừ giảm giá phải khớp tổng in trên hóa đơn; chưa khớp thì xem lại món bị sót hoặc đọc sai số.",
+    },
+  ];
+  const first = await ask(content, categories);
+  if (!claudeEnabled() || gap(first) < 1000) return first;
+  // Cộng các món không khớp tổng trên hóa đơn: đọc lại kỹ hơn một lần, lấy bản khớp hơn
+  const second = await ask(content, categories, "medium").catch(() => first);
+  return gap(second) < gap(first) ? second : first;
 }
+
+// Số tiền lệch giữa các món và tổng in trên hóa đơn
+const gap = (r) => (r.total ? Math.abs(r.items.reduce((s, it) => s + it.qty * it.price, 0) - r.discount - r.total) : 0);
 
 // Câu người dùng nói (đã chuyển thành chữ, có thể sai chính tả, không có dấu câu)
 export async function aiParseSpeech(text, categories, today) {
@@ -247,7 +255,10 @@ export async function aiParseSpeech(text, categories, today) {
           `Hôm nay là ${today}. Người dùng vừa nói (chữ do máy nghe chép lại, có thể sai chính tả, thiếu dấu câu, ` +
           `số có thể đọc bằng chữ như "hai mươi lăm nghìn"):\n"""${text}"""\n` +
           `Hãy trích xuất các khoản đã chi. "hôm qua"/"hôm kia" thì tính ra date; "tiền mặt" -> CASH, ` +
-          `"chuyển khoản"/"tài khoản"/"quét mã" -> ACCOUNT; nơi mua (nếu có) ghi vào store.`,
+          `"chuyển khoản"/"tài khoản"/"quét mã" -> ACCOUNT; nơi mua (nếu có) ghi vào store.\n` +
+          `Cách nói tiền: "chục" = 10 nghìn, "xị" = 100 nghìn, "củ" = 1 triệu, "trăm rưỡi" = 150 nghìn, ` +
+          `"một triệu hai" = 1.200.000; số trần dưới 1000 ("rau 25") là nghìn đồng. ` +
+          `"3 lon bia mỗi lon 15 nghìn" -> qty 3, unitPrice 15000; "3 lon bia 45 nghìn" -> thành tiền 45000.`,
       },
     ],
     categories,

@@ -363,3 +363,11 @@
   font-weight: 500;
   line-height: 1.4;
 }
+
+/* Bật thông báo trên điện thoại */
+.db-app .nb-push { display: flex; align-items: center; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--db-line); }
+.db-app .nb-push > span { min-width: 0; flex: 1; }
+.db-app .nb-push strong { display: block; font-size: 13.5px; }
+.db-app .nb-push small { display: block; margin-top: 2px; color: var(--db-muted); font-size: 12px; line-height: 1.4; }
+.db-app .nb-push button { min-height: 40px; flex: none; padding: 0 14px; border: 1px solid var(--db-line); border-radius: 10px; background: transparent; color: var(--db-ink); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.db-app .nb-push button.is-main { border-color: var(--db-gold); background: var(--db-gold); color: #111; }

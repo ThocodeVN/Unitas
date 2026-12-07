@@ -11,10 +11,13 @@ import {
   restoreExpense,
   listIncomes,
   saveCategory,
+  aiReady,
   parseSpeechAi,
   scanReceipt,
   updateExpense,
 } from "../services/expenseApi";
+import CameraScan, { cameraSupported } from "../components/CameraScan";
+import { prepareForOcr, readImageText, warmUpOcr } from "../utils/ocr";
 import { getFund } from "../services/fundApi";
 import {
   CATEGORIES,
@@ -62,6 +65,9 @@ const EXAMPLES = [
 const SpeechRecognition =
   typeof window !== "undefined" &&
   (window.SpeechRecognition || window.webkitSpeechRecognition);
+
+const isIPhone = typeof navigator !== "undefined" && /iPhone|iPad|iPod/.test(navigator.userAgent);
+const IPHONE_HINT = "Trên iPhone: bấm vào ô chữ bên dưới, rồi bấm biểu tượng micro trên bàn phím để nói. Nói xong bấm Phân tích.";
 
 // Các trình duyệt nhân Chrome này có sẵn API micro nhưng không có dịch vụ chuyển giọng nói thành chữ
 function unsupportedBrowser() {
@@ -133,7 +139,12 @@ function smartClassify(name, categories = CATEGORIES) {
   return categories.includes(remembered) ? remembered : classify(name);
 }
 const withMemory = (items, categories = CATEGORIES) =>
-  items.map((it) => ({ ...it, category: smartClassify(it.name, categories) }));
+  items.map((it) => {
+    const remembered = store.get(MEMORY_KEY, {})[memoryKey(it.name)];
+    if (categories.includes(remembered)) return { ...it, category: remembered };
+    // Món do AI phân loại thì giữ nguyên, không đoán lại theo từ khóa
+    return it.manualCategory ? it : { ...it, category: smartClassify(it.name, categories) };
+  });
 
 // Ảnh điện thoại 3–5 MB -> JPEG cạnh dài tối đa 1600px (~200–400 KB)
 async function compressImage(file, maxSide = 1600, quality = 0.8) {
@@ -165,58 +176,6 @@ async function compressImage(file, maxSide = 1600, quality = 0.8) {
   }
 }
 const kb = (n) => (n >= 1_048_576 ? `${(n / 1_048_576).toFixed(1)} MB` : `${Math.round(n / 1024)} KB`);
-
-// Bản ảnh riêng để máy chủ đọc chữ (không lưu lại):
-// phóng to để chữ cao ít nhất ~30px, chuyển xám và kéo giãn độ tương phản.
-async function prepareForOcr(file) {
-  const url = URL.createObjectURL(file);
-  try {
-    const img = await new Promise((resolve, reject) => {
-      const el = new Image();
-      el.onload = () => resolve(el);
-      el.onerror = reject;
-      el.src = url;
-    });
-    const longSide = Math.max(img.width, img.height);
-    // Đưa cạnh dài về ~2000px: ảnh nhỏ thì phóng to, ảnh điện thoại (4000px+) thì thu nhỏ.
-    // Không thu nhỏ thì ảnh iPhone gửi lên vài MB, máy chủ từ chối (giới hạn 2 MB) -> báo lỗi.
-    const scale = Math.min(4, 2000 / longSide);
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.round(img.width * scale);
-    canvas.height = Math.round(img.height * scale);
-    const ctx = canvas.getContext("2d");
-    ctx.imageSmoothingQuality = "high";
-    ctx.fillStyle = "#fff";
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-
-    // Xám + kéo giãn độ sáng (2% tối nhất -> đen, 2% sáng nhất -> trắng)
-    const data = ctx.getImageData(0, 0, canvas.width, canvas.height);
-    const px = data.data;
-    const hist = new Uint32Array(256);
-    for (let i = 0; i < px.length; i += 4) {
-      const g = Math.round(px[i] * 0.299 + px[i + 1] * 0.587 + px[i + 2] * 0.114);
-      px[i] = g;
-      hist[g] += 1;
-    }
-    const total = px.length / 4;
-    let low = 0;
-    let high = 255;
-    let dark = hist[0];
-    while (low < 254 && dark < total * 0.02) dark += hist[++low];
-    let bright = hist[255];
-    while (high > low + 1 && bright < total * 0.02) bright += hist[--high];
-    const range = Math.max(1, high - low);
-    for (let i = 0; i < px.length; i += 4) {
-      const v = Math.max(0, Math.min(255, ((px[i] - low) * 255) / range));
-      px[i] = px[i + 1] = px[i + 2] = v;
-    }
-    ctx.putImageData(data, 0, 0);
-    return canvas.toDataURL("image/jpeg", 0.85);
-  } finally {
-    URL.revokeObjectURL(url);
-  }
-}
 
 // Ô tiền tự chia dấu chấm hàng nghìn và mở bàn phím số trên điện thoại
 function MoneyInput({ value, onChange, ...rest }) {
@@ -351,6 +310,8 @@ function CatIcon({ category, size = 38 }) {
 // ======================================================================
 //  TRANG CHI TIÊU
 // ======================================================================
+const isCounted = (e) => e.approval !== "REJECTED";
+
 export default function ChiTieu() {
   // Mọi thành viên đều thêm, sửa, xóa được khoản chi (đỡ việc cho thủ quỹ).
   // Muốn giới hạn lại thì đổi thành: const canManage = isTreasurer;
@@ -428,10 +389,11 @@ export default function ChiTieu() {
     () => (expenses || []).filter((e) => monthKey(e.date) === shiftMonth(month, -1)),
     [expenses, month],
   );
-  const total = inMonth.reduce((s, e) => s + e.amount, 0);
-  const lastTotal = lastMonth.reduce((s, e) => s + e.amount, 0);
+  // Khoản trả trước bị từ chối vẫn hiện trong danh sách nhưng không cộng vào tổng
+  const total = inMonth.filter(isCounted).reduce((s, e) => s + e.amount, 0);
+  const lastTotal = lastMonth.filter(isCounted).reduce((s, e) => s + e.amount, 0);
   const change = lastTotal ? Math.round(((total - lastTotal) / lastTotal) * 100) : null;
-  const memberTotal = inMonth.filter((e) => e.source === "MEMBER").reduce((s, e) => s + e.amount, 0);
+  const memberTotal = inMonth.filter((e) => e.source === "MEMBER" && isCounted(e)).reduce((s, e) => s + e.amount, 0);
   const incomeInMonth = useMemo(
     () => incomes.filter((i) => monthKey(i.date) === month),
     [incomes, month],
@@ -446,7 +408,7 @@ export default function ChiTieu() {
       const current = map.get(category) || { category, amount: 0, count: 0 };
       map.set(category, { ...current, budget: Number(budget) || 0 });
     }
-    for (const e of inMonth) {
+    for (const e of inMonth.filter(isCounted)) {
       const row = map.get(e.category) || map.get("Khác");
       row.amount += e.amount;
       row.count += 1;
@@ -489,7 +451,7 @@ export default function ChiTieu() {
     let g = groups.find((x) => x.day === day);
     if (!g) groups.push((g = { day, items: [], out: 0, in: 0 }));
     g.items.push(e);
-    g[e.kind] += e.amount;
+    if (isCounted(e)) g[e.kind] += e.amount;
   }
 
   const remove = async (expense) => {
@@ -1414,7 +1376,38 @@ const emptyDraft = (fields = {}) => ({
 });
 
 // ---------- Quét hóa đơn ----------
+// Chấm điểm chữ đọc được từ hóa đơn: 1 = cộng các món khớp tổng, 0 = không ra món nào
+function receiptScore(text) {
+  const r = parseReceiptText(text);
+  const priced = r.items.filter((it) => lineTotal(it) > 0);
+  if (!priced.length) return 0;
+  const sum = priced.reduce((n, it) => n + lineTotal(it), 0) - (r.discount || 0);
+  if (r.total) return Math.abs(sum - r.total) < 1000 ? 1 : 0.5 * Math.max(0, 1 - Math.abs(sum - r.total) / Math.max(sum, r.total));
+  return 0.4 * (priced.length / r.items.length);
+}
+
+// Đọc hóa đơn: AI trên máy chủ (nếu có) -> máy người dùng tự đọc -> máy chủ đọc hộ
+async function readReceipt(file, image) {
+  if (await aiReady()) {
+    const res = await scanReceipt(image, undefined, true).catch(() => null);
+    if (res?.ai) return res;
+  }
+  const ocrImage = await prepareForOcr(file).catch(() => image);
+  let text = "";
+  try {
+    text = await readImageText(ocrImage, receiptScore);
+  } catch {
+    // Không tải được bộ đọc (mạng chặn, máy cũ): nhờ máy chủ, ảnh quá nặng thì gửi bản thu nhỏ
+    return scanReceipt(image, ocrImage.length < 1_000_000 ? ocrImage : undefined);
+  }
+  return { text };
+}
+
 function ScanStep({ onResult }) {
+  useEffect(() => {
+    // Mở sẵn bộ đọc trong lúc người dùng chụp ảnh
+    aiReady().then((ai) => !ai && warmUpOcr()).catch(() => {});
+  }, []);
   const [image, setImage] = useState("");
   const [status, setStatus] = useState("idle"); // idle | reading | error
   const [size, setSize] = useState("");
@@ -1422,6 +1415,8 @@ function ScanStep({ onResult }) {
   const cameraRef = useRef(null);
   const fileRef = useRef(null);
   const [drag, setDrag] = useState(false);
+  const [camera, setCamera] = useState(false);
+  const [failedImage, setFailedImage] = useState(""); // ảnh không đọc được: cho giữ lại và tự nhập món
 
   const read = async (file) => {
     if (!file) return;
@@ -1441,9 +1436,7 @@ function ScanStep({ onResult }) {
       url = small?.dataUrl || (await toDataUrl(file));
       setImage(url);
       setSize(small ? `${kb(small.before)} → ${kb(small.after)}` : "");
-      // Ảnh gửi đi đọc chữ: phóng to + xám + tăng tương phản (đọc tốt hơn nhiều với chữ nhỏ)
-      const ocrImage = await prepareForOcr(file).catch(() => url);
-      const res = await scanReceipt(url, ocrImage);
+      const res = await readReceipt(file, url);
       // Máy chủ có AI: nhận thẳng danh sách món. Không có: tự tách từ chữ Tesseract đọc được
       const r = res.ai
         ? { ...res.ai, items: res.ai.items.map((it) => newItem({ ...it, manualCategory: true })) }
@@ -1471,6 +1464,7 @@ function ScanStep({ onResult }) {
       }
       setStatus("error");
       setError(err.message);
+      setFailedImage(url);
     }
   };
 
@@ -1497,7 +1491,7 @@ function ScanStep({ onResult }) {
             <b>Chụp hoặc tải ảnh hóa đơn</b>
             <p>App sẽ tự đọc tên món, số lượng, giá tiền và chia vào từng danh mục.</p>
             <div className="ct-drop-actions">
-              <button className="db-btn" type="button" onClick={() => cameraRef.current?.click()}><I name="camera" size={16} /> Chụp ảnh</button>
+              <button className="db-btn" type="button" onClick={() => (cameraSupported() ? setCamera(true) : cameraRef.current?.click())}><I name="camera" size={16} /> Chụp ảnh</button>
               <button className="db-btn db-btn--ghost" type="button" onClick={() => fileRef.current?.click()}><I name="image" size={16} /> Chọn ảnh</button>
             </div>
             <small>hoặc kéo thả ảnh vào đây</small>
@@ -1505,6 +1499,28 @@ function ScanStep({ onResult }) {
             <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => read(e.target.files[0])} />
           </div>
           {error && <div className="ct-error"><I name="alert" size={16} /> {error}</div>}
+          {camera && (
+            <CameraScan
+              onCapture={(file) => {
+                setCamera(false);
+                read(file);
+              }}
+              onFallback={() => {
+                cameraRef.current?.click();
+                setCamera(false);
+              }}
+              onClose={() => setCamera(false)}
+            />
+          )}
+          {error && failedImage && (
+            <button
+              className="db-btn db-btn--ghost"
+              type="button"
+              onClick={() => onResult(emptyDraft({ title: "Hóa đơn", image: failedImage, fromScan: true, items: [newItem()], ocrOff: true }))}
+            >
+              Giữ ảnh, tự nhập món
+            </button>
+          )}
           <ul className="ct-tips">
             <li>Đặt hóa đơn trên nền phẳng, đủ sáng, chụp thẳng và thấy hết dòng <b>Tổng cộng</b>.</li>
             <li>Sau khi đọc xong bạn vẫn sửa được từng món trước khi lưu.</li>
@@ -1531,14 +1547,30 @@ function VoiceStep({ onResult, categories = CATEGORIES }) {
   const [error, setError] = useState("");
   const recRef = useRef(null);
 
-  useEffect(() => () => recRef.current?.abort(), []);
+  const textRef = useRef(null);
+  useEffect(() => () => {
+    const rec = recRef.current;
+    recRef.current = null; // đóng giữa chừng: không phân tích nữa
+    rec?.abort();
+  }, []);
 
   const [analyzing, setAnalyzing] = useState(false);
   // Ưu tiên AI trên máy chủ (hiểu câu nói tự nhiên tốt hơn); chưa bật AI thì dùng bộ quy tắc
+  const working = useRef(false);
+  const gone = useRef(false);
+  useEffect(() => {
+    gone.current = false;
+    aiReady();
+    return () => { gone.current = true; };
+  }, []);
   const analyze = async (sentence = text) => {
+    if (working.current || !sentence.trim()) return;
+    working.current = true;
     setError("");
     setAnalyzing(true);
     const ai = await parseSpeechAi(sentence);
+    working.current = false;
+    if (gone.current) return; // đã đóng trong lúc chờ
     setAnalyzing(false);
     const r = ai?.readable
       ? {
@@ -1572,6 +1604,11 @@ function VoiceStep({ onResult, categories = CATEGORIES }) {
       setError("Micro chỉ dùng được khi trang mở bằng HTTPS (bản đã deploy). Tạm thời hãy gõ câu vào ô bên dưới.");
       return;
     }
+    if (!SpeechRecognition && isIPhone) {
+      setError(IPHONE_HINT);
+      textRef.current?.focus();
+      return;
+    }
     if (!SpeechRecognition) {
       setError("Trình duyệt này chưa hỗ trợ nhận giọng nói. Hãy dùng Google Chrome hoặc Microsoft Edge, hoặc gõ câu vào ô bên dưới.");
       return;
@@ -1585,16 +1622,33 @@ function VoiceStep({ onResult, categories = CATEGORIES }) {
     rec.lang = "vi-VN";
     rec.interimResults = true;
     rec.continuous = true;
-    let finalText = text ? `${text} ` : "";
+    const before = text.trim();
+    let heard = ""; // cả câu đã nghe, gồm phần đang nói dở
+    let silence = 0;
+    let failed = false;
     rec.onresult = (e) => {
+      const done = [];
       let live = "";
-      for (let i = e.resultIndex; i < e.results.length; i++) {
-        const t = e.results[i][0].transcript;
-        if (e.results[i].isFinal) finalText += `${t} `;
-        else live += t;
+      for (const result of e.results) {
+        const t = result[0].transcript.trim();
+        if (!t) continue;
+        if (!result.isFinal) {
+          live += `${t} `;
+          continue;
+        }
+        // Chrome trên Android trả lặp: "rau", "rau 25", "rau 25 nghìn" -> chỉ giữ câu dài nhất
+        const last = done[done.length - 1];
+        if (last && t.toLowerCase().startsWith(last.toLowerCase())) done[done.length - 1] = t;
+        else if (!last?.toLowerCase().startsWith(t.toLowerCase())) done.push(t);
       }
-      setText(finalText.trim());
+      const finalText = [before, ...done].filter(Boolean).join(" ");
+      live = live.trim();
+      heard = [finalText, live].filter(Boolean).join(" ");
+      setText(finalText);
       setInterim(live);
+      // Ngừng nói 3 giây thì tự dừng
+      clearTimeout(silence);
+      silence = setTimeout(() => rec.stop(), 3000);
     };
     rec.onerror = (e) => {
       // Báo đúng nguyên nhân để người dùng tự sửa được
@@ -1608,11 +1662,19 @@ function VoiceStep({ onResult, categories = CATEGORIES }) {
         aborted: "",
       };
       const message = e.error in reasons ? reasons[e.error] : `Không nhận được giọng nói (mã lỗi: ${e.error}). Hãy thử lại hoặc gõ câu vào ô bên dưới.`;
-      if (message) setError(message);
+      failed = true;
+      if (isIPhone && ["service-not-allowed", "not-allowed", "network", "language-not-supported"].includes(e.error)) setError(IPHONE_HINT);
+      else if (message) setError(message);
     };
     rec.onend = () => {
+      clearTimeout(silence);
       setListening(false);
       setInterim("");
+      if (recRef.current !== rec) return;
+      recRef.current = null;
+      if (!heard) return;
+      setText(heard);
+      if (!failed) analyze(heard); // nói xong là phân tích luôn, khỏi bấm thêm
     };
     recRef.current = rec;
     try {
@@ -1636,12 +1698,14 @@ function VoiceStep({ onResult, categories = CATEGORIES }) {
         <I name="mic" size={34} />
       </button>
       <p className="ct-voice-hint">
-        {listening ? "Đang nghe… bấm lần nữa để dừng" : "Bấm micro rồi đọc các khoản đã chi, kèm giá tiền"}
+        {listening ? "Đang nghe… nói xong app tự điền, hoặc bấm để dừng" : "Bấm micro rồi đọc các khoản đã chi, kèm giá tiền"}
       </p>
 
       <div className="ct-transcript">
         <textarea
+          ref={textRef}
           rows={3}
+          readOnly={listening}
           value={text + (interim ? ` ${interim}` : "")}
           onChange={(e) => setText(e.target.value)}
           placeholder="Hoặc gõ vào đây, ví dụ: rau 25 nghìn, thịt 85k"
@@ -1672,7 +1736,7 @@ function VoiceStep({ onResult, categories = CATEGORIES }) {
 
       <div className="ct-step-foot">
         <span className="ct-muted">Mẹo: nói “hôm qua”, “ở chợ Bà Chiểu”… app sẽ tự điền.</span>
-        <button className="db-btn" type="button" disabled={!text.trim() || analyzing} onClick={() => { stop(); analyze(); }}>
+        <button className="db-btn" type="button" disabled={!(text.trim() || interim) || analyzing} onClick={() => (listening ? stop() : analyze())}>
           <I name="spark" size={16} /> {analyzing ? "Đang phân tích…" : "Phân tích"}
         </button>
       </div>
@@ -1682,6 +1746,158 @@ function VoiceStep({ onResult, categories = CATEGORIES }) {
 
 // ---------- Xem lại & sửa trước khi lưu ----------
 const QUICK = [5000, 10000, 20000, 50000, 100000];
+
+const PHONE_QUERY = "(max-width: 600px)";
+function usePhone() {
+  const [phone, setPhone] = useState(() => window.matchMedia(PHONE_QUERY).matches);
+  useEffect(() => {
+    const mq = window.matchMedia(PHONE_QUERY);
+    const onChange = () => setPhone(mq.matches);
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
+  return phone;
+}
+
+// Một dòng lựa chọn hai nút trên điện thoại
+function PhoneToggle({ label, value, options, onChange }) {
+  return (
+    <div className="ct-ph-row">
+      <span>{label}</span>
+      <div className="ct-ph-toggle" role="group" aria-label={label}>
+        {options.map(([v, text]) => (
+          <button key={v} type="button" aria-pressed={value === v} onClick={() => onChange(v)}>{text}</button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// Các ô nhập khoản chi trên điện thoại.
+// simple: một món -> chỉ số tiền + mua gì; nhiều món (hoặc quét hóa đơn / giọng nói) -> danh sách món.
+function PhoneFields({ draft, set, setDraft, setItem, categories, simple, sourceChoices, source, refundPreference, fundLeft, onMulti }) {
+  const one = draft.items[0];
+  const pickCategory = (it, category) => {
+    setItem(it.id, { category, manualCategory: true });
+    rememberCategory(it.name, category);
+  };
+  const removeItem = (id) => setDraft((d) => ({ ...d, items: d.items.filter((x) => x.id !== id) }));
+  const today = isoDay(new Date());
+  const dateText = draft.date === today ? "Hôm nay" : draft.date.split("-").reverse().join("/");
+
+  return (
+    <>
+      {simple ? (
+        <div className="ct-ph-main">
+          <label className="ct-ph-amount">
+            <span>Số tiền</span>
+            <div>
+              <MoneyInput value={one.price} onChange={(v) => setItem(one.id, { price: v })} placeholder="0" aria-label="Số tiền" style={{ width: `${Math.max(1, (Number(one.price) || 0).toLocaleString("vi-VN").length) + 0.4}ch`, fontSize: one.price >= 100_000_000 ? 32 : undefined }} />
+              <b>đ</b>
+            </div>
+          </label>
+          <input
+            className="ct-ph-name"
+            value={one.name}
+            onChange={(e) => {
+              if (draft.title) set({ title: "" }); // tên khoản chi lấy theo tên món
+              setItem(one.id, { name: e.target.value });
+            }}
+            placeholder="Mua gì? VD: Đi chợ"
+            aria-label="Mua gì"
+            maxLength={100}
+          />
+        </div>
+      ) : (
+        <div className="ct-ph-card">
+          {draft.items.map((it) => (
+            <div className="ct-ph-item" key={it.id}>
+              <select
+                className="ct-cat-select"
+                value={it.category}
+                style={{ "--cat": CAT[it.category]?.color || CAT.Khác.color }}
+                onChange={(e) => pickCategory(it, e.target.value)}
+                aria-label="Danh mục"
+              >
+                {categories.map((c) => <option key={c} value={c}>{c}</option>)}
+              </select>
+              <input className="ct-ph-item-name" value={it.name} onChange={(e) => setItem(it.id, { name: e.target.value })} placeholder="Tên món" aria-label="Tên món" />
+              <MoneyInput className="ct-ph-item-price" value={it.price} onChange={(v) => setItem(it.id, { price: v })} placeholder="Giá" aria-label="Đơn giá" />
+              <label className="ct-ph-qty">
+                Số lượng
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  value={it.qty}
+                  onChange={(e) => setItem(it.id, { qty: e.target.value.replace(/[^\d.,]/g, "").replace(",", ".") })}
+                  aria-label="Số lượng"
+                />
+                {Number(it.qty) !== 1 && Number(it.price) > 0 && <b>= {formatVND(lineTotal(it))}</b>}
+              </label>
+              <button className="ct-ph-del" type="button" aria-label={`Xóa ${it.name || "món"}`} onClick={() => removeItem(it.id)}>Xóa</button>
+            </div>
+          ))}
+          <button className="ct-ph-add" type="button" onClick={onMulti}><I name="plus" size={16} /> Thêm món</button>
+        </div>
+      )}
+
+      <div className="ct-ph-card">
+        {simple ? (
+          <label className="ct-ph-row">
+            <span>Danh mục</span>
+            <span className="ct-ph-value">
+              <i style={{ background: CAT[one.category]?.color || CAT.Khác.color }} /> {one.category} ›
+              <select value={one.category} onChange={(e) => pickCategory(one, e.target.value)} aria-label="Danh mục">
+                {categories.map((c) => <option key={c} value={c}>{c}</option>)}
+              </select>
+            </span>
+          </label>
+        ) : (
+          <label className="ct-ph-row">
+            <span>Tên khoản</span>
+            <input className="ct-ph-input" value={draft.title} onChange={(e) => set({ title: e.target.value })} placeholder="VD: Đi chợ" maxLength={100} />
+          </label>
+        )}
+        <label className="ct-ph-row">
+          <span>Ngày chi</span>
+          <span className="ct-ph-value">
+            {dateText} ›
+            <input
+              type="date"
+              value={draft.date}
+              max={today}
+              required
+              onClick={(e) => { try { e.currentTarget.showPicker?.(); } catch { /* trình duyệt tự mở lịch */ } }}
+              onChange={(e) => e.target.value && set({ date: e.target.value })}
+              aria-label="Ngày chi"
+            />
+          </span>
+        </label>
+        {sourceChoices.length > 1 && (
+          <PhoneToggle label="Trả bằng" value={source} options={[["ACCOUNT", "Tiền quỹ"], ["MEMBER", "Tôi trả trước"]]} onChange={(v) => set({ source: v })} />
+        )}
+        {source === "MEMBER" && (
+          <PhoneToggle label="Nhận lại" value={refundPreference} options={[["OFFSET", "Trừ tháng sau"], ["NOW", "Trả lại ngay"]]} onChange={(v) => set({ refundPreference: v })} />
+        )}
+        {!simple && (
+          <label className="ct-ph-row">
+            <span>Giảm giá</span>
+            <MoneyInput className="ct-ph-input" value={draft.discount} placeholder="0" onChange={(v) => set({ discount: v })} />
+          </label>
+        )}
+        <label className="ct-ph-row">
+          <span>Ghi chú</span>
+          <input className="ct-ph-input" value={draft.note} onChange={(e) => set({ note: e.target.value })} placeholder="Không bắt buộc" maxLength={200} />
+        </label>
+      </div>
+
+      <p className="ct-ph-hint">
+        {source === "MEMBER" ? "Bạn trả bằng tiền của mình, thủ quỹ duyệt rồi quỹ trả lại." : `Quỹ còn ${formatVND(fundLeft)}.`}
+      </p>
+      {simple && <button className="ct-ph-multi" type="button" onClick={onMulti}>+ Nhập nhiều món</button>}
+    </>
+  );
+}
 
 function ReviewForm({ draft, setDraft, fund, categories = CATEGORIES, editing, isTreasurer, onBack, onCancel, onSaved }) {
   const [splitMode, setSplitMode] = useState("single"); // single | split
@@ -1725,12 +1941,19 @@ function ReviewForm({ draft, setDraft, fund, categories = CATEGORIES, editing, i
   const refundPreference = draft.refundPreference || editing?.refundPreference || "OFFSET";
   const mismatch = draft.receiptTotal && Math.abs(draft.receiptTotal - total) >= 1000;
   const canSplit = cats.length > 1 && !editing;
+  const phone = usePhone();
+  const [multi, setMulti] = useState(false); // điện thoại: đã bấm "Nhập nhiều món"
+  const one = draft.items[0];
+  // Một món, không quét ảnh / giọng nói: chỉ cần số tiền và tên
+  const simple =
+    phone && !multi && draft.items.length === 1 && !draft.image && !draft.transcript && !discount &&
+    Number(one.qty) === 1 && (!draft.title || draft.title === one.name);
   const activeItem = draft.items.find((it) => it.id === activeId);
 
   const save = async () => {
     setError("");
     const items = draft.items.filter((it) => it.name.trim() && lineTotal(it) > 0);
-    if (!items.length) return setError("Thêm ít nhất một món có tên và giá tiền.");
+    if (!items.length) return setError(simple ? "Nhập số tiền và mua gì nhé." : "Thêm ít nhất một món có tên và giá tiền.");
     if (total > available) return setError(`Quỹ chỉ còn ${formatVND(available)}, không đủ cho khoản chi này.`);
     const clean = (list) => list.map(({ name, qty, unit, price, category }) => ({ name: name.trim(), qty: Number(qty), unit, price: Number(price), category }));
     const base = {
@@ -1797,7 +2020,7 @@ function ReviewForm({ draft, setDraft, fund, categories = CATEGORIES, editing, i
               : draft.readBy === "ai"
                 ? `AI đã đọc ${draft.items.length} món và phân loại. Kiểm tra lại trước khi lưu nhé.`
                 : draft.readBy === "ocr"
-                  ? `Đã đọc ${draft.items.length} món bằng chế độ miễn phí (có thể sai số với ảnh mờ). Hãy so với hóa đơn trước khi lưu.`
+                  ? `Đã đọc ${draft.items.length} món. Hãy so với hóa đơn trước khi lưu nhé.`
                   : `Đã tự điền ${draft.items.length} món và phân loại. Kiểm tra lại trước khi lưu nhé.`}
           </div>
         )}
@@ -1828,6 +2051,17 @@ function ReviewForm({ draft, setDraft, fund, categories = CATEGORIES, editing, i
           </div>
         )}
 
+        {phone ? (
+          <PhoneFields
+            {...{ draft, set, setDraft, setItem, categories, simple, sourceChoices, source, refundPreference }}
+            fundLeft={availableOf()}
+            onMulti={() => {
+              setMulti(true);
+              setDraft((d) => ({ ...d, items: [...d.items, newItem()] }));
+            }}
+          />
+        ) : (
+        <>
         <div className="ct-grid2">
           <label className="ct-field">
             <span>Tên khoản chi</span>
@@ -1902,7 +2136,7 @@ function ReviewForm({ draft, setDraft, fund, categories = CATEGORIES, editing, i
                 </select>
                 <input value={it.name} onChange={(e) => setItem(it.id, { name: e.target.value })} placeholder="Tên món" aria-label="Tên món" />
               </div>
-              <input className="ct-num" type="text" inputMode="decimal" value={it.qty} onFocus={() => setActiveId(it.id)} onChange={(e) => setItem(it.id, { qty: e.target.value.replace(/[^d.,]/g, "").replace(",", ".") })} aria-label="Số lượng" />
+              <input className="ct-num" type="text" inputMode="decimal" value={it.qty} onFocus={() => setActiveId(it.id)} onChange={(e) => setItem(it.id, { qty: e.target.value.replace(/[^\d.,]/g, "").replace(",", ".") })} aria-label="Số lượng" />
               <MoneyInput className="ct-num" value={it.price} onFocus={() => setActiveId(it.id)} onChange={(v) => setItem(it.id, { price: v })} placeholder="0" aria-label="Đơn giá" />
               <b className="ct-line-total">{formatVND(lineTotal(it))}</b>
               <button className="ct-icon-btn sm" type="button" aria-label="Xóa món" onClick={() => setDraft((d) => ({ ...d, items: d.items.filter((x) => x.id !== it.id) }))}>
@@ -1941,6 +2175,8 @@ function ReviewForm({ draft, setDraft, fund, categories = CATEGORIES, editing, i
           </div>
           <div className="total"><dt>Tổng chi</dt><dd>{formatVND(total)}</dd></div>
         </dl>
+        </>
+        )}
 
         {mismatch && (
           <div className="ct-warn"><I name="alert" size={16} />
@@ -1948,7 +2184,7 @@ function ReviewForm({ draft, setDraft, fund, categories = CATEGORIES, editing, i
           </div>
         )}
 
-        {cats.length > 0 && (
+        {cats.length > (phone ? 1 : 0) && (
           <div className="ct-breakdown">
             <div className="ct-stack sm">
               {cats.map((c) => <i key={c.category} style={{ width: `${(c.amount / subtotal) * 100}%`, background: CAT[c.category]?.color || CAT.Khác.color }} />)}
@@ -1974,10 +2210,12 @@ function ReviewForm({ draft, setDraft, fund, categories = CATEGORIES, editing, i
           </div>
         )}
 
+        {!phone && (
         <label className="ct-field">
           <span>Ghi chú (không bắt buộc)</span>
           <input value={draft.note} onChange={(e) => set({ note: e.target.value })} placeholder="VD: Mua cho bữa lẩu cuối tuần" maxLength={200} />
         </label>
+        )}
 
         {total > available && (
           <div className="ct-warn"><I name="alert" size={16} /> Quỹ chỉ còn {formatVND(available)}. Nếu bạn ứng tiền riêng ra trả, hãy chọn "Tôi trả trước".</div>
@@ -1985,12 +2223,12 @@ function ReviewForm({ draft, setDraft, fund, categories = CATEGORIES, editing, i
         {error && <div className="ct-error"><I name="alert" size={16} /> {error}</div>}
       </div>
 
-      <footer className="ct-sheet-foot">
+      <footer className={`ct-sheet-foot${simple ? " is-simple" : ""}`}>
         <div className="ct-foot-total">
           <span>Tổng chi</span>
           <b>{formatVND(total)}</b>
         </div>
-        <button className="db-btn db-btn--ghost" type="button" onClick={onCancel}>Hủy</button>
+        {!phone && <button className="db-btn db-btn--ghost" type="button" onClick={onCancel}>Hủy</button>}
         <button className="db-btn" type="button" disabled={busy || total <= 0} onClick={save}>
           {busy ? "Đang lưu…" : editing ? "Lưu thay đổi" : splitMode === "split" && canSplit ? `Lưu ${cats.length} khoản` : "Lưu khoản chi"}
         </button>
