@@ -31,7 +31,7 @@ export const isApproved = (expense) => expense.approval !== "PENDING" && expense
 // và chưa được trừ vào một kỳ đã chốt: tiền quỹ đang giữ hộ người trả trước.
 export async function openPockets(roomId) {
   const [list, last] = await Promise.all([
-    Expense.find({ room: roomId, source: "MEMBER", deletedAt: null, reimbursedAt: null, approval: { $ne: "REJECTED" } })
+    Expense.find({ room: roomId, source: "MEMBER", deletedAt: null, reimbursedAt: null, settledAt: null, approval: { $ne: "REJECTED" } })
       .select("createdBy amount approval refundPreference approvedAt createdAt")
       .lean(),
     Bill.findOne({ room: roomId, usesItems: true, closedAt: { $ne: null } }).sort({ period: -1 }).select("period").lean(),
@@ -39,9 +39,10 @@ export async function openPockets(roomId) {
   return list.filter((e) => !isApproved(e) || !last || last.period <= creditPeriod(e));
 }
 
-// Đã được trừ vào tiền đóng của một kỳ đã chốt chưa
+// Đã được trừ vào tiền đóng của một kỳ đã chốt (hoặc đã trả lại khi quyết toán) chưa
 export async function isApplied(roomId, expense) {
   if (!isApproved(expense) || expense.reimbursedAt) return false;
+  if (expense.settledAt) return true;
   return Boolean(
     await Bill.exists({ room: roomId, usesItems: true, closedAt: { $ne: null }, period: { $gt: creditPeriod(expense) } }),
   );

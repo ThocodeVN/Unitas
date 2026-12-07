@@ -15,6 +15,7 @@ import {
   getLandlordProof,
   getSepay,
   rejectPayment,
+  saveFundCredit,
 } from "../services/billApi";
 import {
   MoneyInput,
@@ -50,6 +51,15 @@ import "../styles/finance.css";
 // Thủ quỹ làm thêm 4 việc theo thứ tự: nhập tiền nhà -> gửi cho cả phòng -> xác nhận tiền -> trả chủ nhà.
 // Góp sinh hoạt: thủ quỹ gọi góp được ở đây hoặc ở Quỹ chung; số góp cộng vào phần cần đóng của mỗi người.
 
+// Thủ quỹ đã chọn "Để lại" quỹ dư cho tháng này
+function wasKept(key) {
+  try {
+    return Boolean(localStorage.getItem(key));
+  } catch {
+    return false;
+  }
+}
+
 export default function Payment() {
   const { me, room, isTreasurer } = useOutletContext();
   const [period, setPeriod] = useState(thisPeriod);
@@ -61,6 +71,7 @@ export default function Payment() {
   const [editing, setEditing] = useState(false);
   const [scanFile, setScanFile] = useState(null); // ảnh phiếu thu vừa chọn, đưa vào khung nhập để đọc
   const [pocketCount, setPocketCount] = useState(0);
+  const [keptSpare, setKeptSpare] = useState(""); // tháng vừa chọn "Để lại" quỹ dư
   const [unmatched, setUnmatched] = useState(0); // tiền SePay báo về chưa rõ của ai
   const [busy, setBusy] = useState(false);
   const [params, setParams] = useSearchParams();
@@ -152,6 +163,34 @@ export default function Payment() {
     : bill.closed
       ? { tone: days !== null && days < 0 && expected > collected ? "due" : "wait", text: `Đã gửi · hạn ${shortDate(bill.dueDate)}` }
       : { tone: "muted", text: "Chưa gửi tiền nhà" };
+
+  // Quỹ sinh hoạt dư từ tháng trước: gợi ý trừ vào tiền nhà trước khi gửi.
+  // Chừa lại mức nhắc gọi góp, và không tính tiền vừa góp trong tháng này (góp để tiêu).
+  const freshTopup = members.reduce((s, m) => s + Math.min(m.row.paid, m.row.topupDue || 0), 0);
+  const spare = Math.floor(Math.min((living?.balance || 0) - freshTopup - (living?.alertAt ?? 100_000), bill.sharedTotal || 0) / 1000) * 1000;
+  const spareKey = `unitas-giu-quy-du-${room?._id}-${period}`;
+  const offerSpare =
+    isTreasurer && !bill.legacy && !bill.closed && !editing && period === thisPeriod() && bill.rentTotal > 0 && !blank.length && !credit && spare >= 10_000 &&
+    keptSpare !== spareKey && !wasKept(spareKey);
+  const keepSpare = () => {
+    try {
+      localStorage.setItem(spareKey, "1");
+    } catch {
+      /* trình duyệt chặn lưu: chỉ ẩn tới lúc tải lại trang */
+    }
+    setKeptSpare(spareKey);
+  };
+  const applySpare = async () => {
+    setBusy(true);
+    try {
+      const { bill: data } = await saveFundCredit(period, spare);
+      done(data, `Đã trừ ${formatVND(spare)} quỹ dư vào tiền nhà.`);
+    } catch (err) {
+      setNotice(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const closePockets = () => {
     setDialog("");
@@ -331,6 +370,19 @@ export default function Payment() {
                   </li>
                 )}
               </ul>
+            )}
+
+            {offerSpare && (
+              <div className="fn-spare">
+                <div>
+                  <strong>Quỹ còn dư {formatVND(living.balance - freshTopup)}</strong>
+                  <small>Trừ {formatVND(spare)} vào tiền nhà? Mỗi người bớt khoảng {formatVND(Math.round(spare / Math.max(1, rentOwers.length || members.length)))}, quỹ còn {formatVND(living.balance - spare)}.</small>
+                </div>
+                <span className="fn-spare-actions">
+                  <button className="fn-btn fn-btn--ghost fn-btn--sm" type="button" disabled={busy} onClick={keepSpare}>Để lại</button>
+                  <button className="fn-btn fn-btn--primary fn-btn--sm" type="button" disabled={busy} onClick={applySpare}>Trừ</button>
+                </span>
+              </div>
             )}
 
             {!noRent && rentExtras}

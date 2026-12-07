@@ -50,6 +50,8 @@ const expenseSchema = new mongoose.Schema(
     reimbursedAt: { type: Date, default: null },
     reimbursedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
     reimburseSource: { type: String, enum: ["CASH", "ACCOUNT", null], default: null },
+    // Đã tính xong khi quyết toán (trả lại tiền dư lúc mời ra): không trả lại lần nữa
+    settledAt: { type: Date, default: null },
     items: { type: [itemSchema], default: [] },
     store: { type: String, trim: true, maxlength: 100, default: "" },
     note: { type: String, trim: true, maxlength: 200, default: "" },

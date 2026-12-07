@@ -1618,3 +1618,11 @@
 .fn-unmatched { padding-bottom: 18px; }
 .fn-unmatched-actions .pf-btn { white-space: nowrap; padding-inline: 12px; }
 .fn-copy code { color: inherit; }
+
+/* Gợi ý trừ quỹ dư vào tiền nhà */
+.fn-spare { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 14px; margin: 0 0 4px; padding: 12px 14px; border-radius: 14px; border: 1px solid color-mix(in srgb, #5fb58a 45%, transparent); background: color-mix(in srgb, #5fb58a 12%, transparent); }
+.fn-spare > div { flex: 1 1 200px; }
+.fn-spare strong, .fn-spare small { display: block; }
+.fn-spare small { margin-top: 2px; font-size: 13px; line-height: 1.45; }
+.fn-spare-actions { display: flex; gap: 8px; }
+@media (max-width: 480px) { .fn-spare-actions { width: 100%; } .fn-spare-actions .fn-btn { flex: 1; } }

@@ -5,6 +5,7 @@ import Bill from "./billModel.js";
 import Expense from "./expenseModel.js";
 import Transaction from "./transactionModel.js";
 import { carryBefore } from "./billController.js";
+import { pocketCreditQuery } from "./pocket.js";
 import { changeFund, parseSource } from "./fundBalance.js";
 import { notify, notifyRoom, vnd } from "../notification/notify.js";
 import { publicBank } from "../../utils/banks.js";
@@ -97,6 +98,10 @@ export async function refundMember(req, res) {
       createdBy: user._id,
     });
     await Room.updateOne({ _id: room._id }, { $push: { transactionHistory: tx._id } });
+    // Trả hết tiền dư là đã gồm các khoản trả trước của người này: đánh dấu xong để không trả lần nữa
+    if (amount === before.credit) {
+      await Expense.updateMany({ ...pocketCreditQuery(room._id), createdBy: userId, settledAt: null }, { $set: { settledAt: new Date() } });
+    }
   } catch (err) {
     await changeFund(user.roomJoined, source, amount);
     throw err;
