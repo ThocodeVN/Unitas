@@ -877,10 +877,16 @@ function parseRentText(text) {
     }
     items.push({ name: name.slice(0, 40), amount, variable: /điện|đien|dien|nước|nuoc|gas/i.test(name) });
   }
+  // Đọc sai chữ "Tổng": khoản bằng đúng tổng các khoản còn lại thì là dòng tổng, không phải khoản phải đóng
+  if (total === null && items.length > 2) {
+    const all = items.reduce((s, it) => s + it.amount, 0);
+    const at = items.findIndex((it) => it.amount * 2 === all);
+    if (at >= 0) total = items.splice(at, 1)[0].amount;
+  }
   return { items: items.slice(0, 20), total };
 }
 
-// POST /api/finance/bills/:period/scan { image, ocrImage? } -> { items: [{ name, amount, variable }], total, engine }
+// POST /api/finance/bills/:period/scan { image, text?, ocrImage? } -> { items: [{ name, amount, variable }], total, engine }
 // Chỉ đọc và trả kết quả để thủ quỹ xem lại; lưu khi thủ quỹ bấm "Lưu khoản đóng"
 export async function scanRentBill(req, res) {
   if (!requireRoom(req, res, true)) return;
@@ -898,7 +904,10 @@ export async function scanRentBill(req, res) {
   }
   try {
     const ocr = String(req.body?.ocrImage ?? "").startsWith("data:image/") ? String(req.body.ocrImage) : image;
-    const { items, total } = parseRentText(await readReceiptText(ocr));
+    // text: chữ máy người dùng đã tự đọc được; đọc không ra khoản nào thì máy chủ đọc lại
+    let read = parseRentText(String(req.body?.text ?? "").slice(0, 10_000));
+    if (!read.items.length) read = parseRentText(await readReceiptText(ocr));
+    const { items, total } = read;
     if (!items.length) {
       return res.status(422).json({ message: "Chưa đọc được khoản nào trên phiếu. Hãy chụp thẳng, rõ chữ, hoặc nhập tay." });
     }

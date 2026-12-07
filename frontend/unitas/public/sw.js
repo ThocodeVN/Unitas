@@ -85,3 +85,36 @@ self.addEventListener("fetch", (event) => {
   else if (url.pathname.startsWith("/icons/") || url.pathname === "/manifest.webmanifest")
     event.respondWith(staleWhileRevalidate(request));
 });
+
+// ---------- Thông báo đẩy ra điện thoại ----------
+self.addEventListener("push", (event) => {
+  let data = {};
+  try {
+    data = event.data?.json() || {};
+  } catch {
+    data = { body: event.data?.text() };
+  }
+  const shown = self.registration.showNotification(data.title || "Unitas", {
+    body: data.body || "Bạn có thông báo mới",
+    icon: "/icons/icon-192.png",
+    badge: "/icons/favicon-64.png",
+    data: { link: data.link || "/" },
+  });
+  const badge = data.unread > 0 ? self.navigator.setAppBadge?.(data.unread)?.catch(() => {}) : null;
+  event.waitUntil(Promise.all([shown, badge]));
+});
+
+// Bấm vào thông báo: mở đúng trang, app đang mở sẵn thì dùng luôn cửa sổ đó
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const url = new URL(event.notification.data?.link || "/", self.location.origin);
+  const target = url.origin === self.location.origin ? url.href : self.location.origin;
+  event.waitUntil(
+    (async () => {
+      const [open] = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+      if (!open) return self.clients.openWindow(target);
+      await open.focus().catch(() => {});
+      return open.navigate(target).catch(() => self.clients.openWindow(target));
+    })(),
+  );
+});

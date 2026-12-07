@@ -46,6 +46,7 @@ app.use("/api/auth/forgot-password", rateLimit({ windowMs: 15 * MIN, max: 5, mes
 app.use("/api/auth/reset-password", rateLimit({ windowMs: 15 * MIN, max: 10, message: "Thử đặt lại mật khẩu quá nhiều lần." }));
 app.use("/api/finance/receipts/scan", rateLimit({ windowMs: 10 * MIN, max: 30, message: "Quét hóa đơn quá nhiều lần." }));
 app.use("/api/finance/speech/parse", rateLimit({ windowMs: 10 * MIN, max: 60, message: "Phân tích giọng nói quá nhiều lần." }));
+app.use("/api/notifications/push/test", rateLimit({ windowMs: 10 * MIN, max: 20, message: "Bạn thử thông báo quá nhiều lần." }));
 // Giới hạn chung cho mọi API (rộng, chỉ để chặn gọi dồn dập bất thường)
 app.use("/api", rateLimit({ windowMs: MIN, max: 300, message: "Bạn thao tác quá nhanh." }));
 

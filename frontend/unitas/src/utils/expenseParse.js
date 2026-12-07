@@ -32,6 +32,11 @@ const words = (list, flags = "giu") =>
 // accent: so với chữ CÓ dấu (câu nói); plain: so với chữ KHÔNG dấu (hóa đơn in không dấu)
 const RULES = [
   {
+    category: "Tiền nhà",
+    accent: ["tiền (?:nhà|phòng|trọ|điện|nước|mạng|net|internet|wifi)"],
+    plain: ["tien (?:nha|phong|tro|dien|nuoc|mang|net|internet|wifi)"],
+  },
+  {
     // Bình nước uống, gas nấu ăn: mua chung trong tháng (điện, nước, mạng thì đã nằm trong tiền nhà)
     category: "Đồ dùng chung",
     accent: ["bình nước", "nước bình", "gas", "bình gas"],
@@ -158,7 +163,7 @@ const NUM_WORDS = {
   không: 0, một: 1, mốt: 1, hai: 2, ba: 3, bốn: 4, tư: 4, năm: 5, lăm: 5,
   sáu: 6, bảy: 7, bẩy: 7, tám: 8, chín: 9,
 };
-const NUM_PARTS = new Set(["mười", "mươi", "trăm", "linh", "lẻ", "rưỡi"]);
+const NUM_PARTS = new Set(["mười", "mươi", "chục", "trăm", "linh", "lẻ", "rưỡi"]);
 const MONEY_WORDS = new Set(["nghìn", "ngàn", "triệu", "đồng", "k", "tr"]);
 const COUNT_WORDS = new Set(UNITS_LIST());
 function UNITS_LIST() {
@@ -170,6 +175,7 @@ function readNumberWords(words) {
   let tens = 0;
   let pending = null;
   let sawTens = false;
+  let sawHundred = false;
   for (const w of words) {
     if (w in NUM_WORDS) {
       // "hai lăm" (nói tắt của hai mươi lăm): chữ số thứ hai liền sau là hàng đơn vị
@@ -180,8 +186,9 @@ function readNumberWords(words) {
       pending = NUM_WORDS[w];
     } else if (w === "trăm") {
       hundreds = pending ?? 1;
+      sawHundred = true;
       pending = null;
-    } else if (w === "mươi") {
+    } else if (w === "mươi" || w === "chục") {
       tens = pending ?? 1;
       pending = null;
       sawTens = true;
@@ -195,6 +202,8 @@ function readNumberWords(words) {
       sawTens = true;
     }
   }
+  // "trăm hai" = 120, "hai trăm mốt" = 210 (khác "trăm linh hai" = 102)
+  if (sawHundred && !sawTens && pending) return hundreds * 100 + pending * 10;
   return hundreds * 100 + tens * 10 + (pending ?? 0);
 }
 
@@ -230,13 +239,13 @@ export function spokenNumbersToDigits(text) {
       continue;
     }
     const sure =
-      words.some((w) => w === "mươi" || w === "mười" || w === "trăm") ||
+      words.some((w) => w === "mươi" || w === "mười" || w === "trăm" || w === "chục") ||
       MONEY_WORDS.has(next) ||
       COUNT_WORDS.has(next) ||
       before === "triệu" ||
       before === "nghìn" ||
       before === "ngàn";
-    if (!sure || words.every((w) => NUM_PARTS.has(w) && w !== "mười" && w !== "trăm")) {
+    if (!sure || words.every((w) => NUM_PARTS.has(w) && w !== "mười" && w !== "trăm" && w !== "chục")) {
       out.push(tokens.slice(i, j).join(""));
     } else {
       out.push(String(readNumberWords(words)));
@@ -244,6 +253,55 @@ export function spokenNumbersToDigits(text) {
     i = j - 1;
   }
   return out.join("");
+}
+
+// Đổi các cách nói tiền về số: "3 trăm 50 nghìn" -> "350 nghìn", "3 chục" -> "30 nghìn",
+// "1 củ 2" -> "1 triệu 2", "2 xị" -> "200 nghìn", "25 nghìn 500" / "12 nghìn rưỡi" -> số đồng
+const NOT_COUNT = `(?!\\s*(?:${UNITS}|gram|ml)(?!\\p{L}))`;
+const re = (source) => new RegExp(source, "giu");
+function spokenMoney(text) {
+  const t = text
+    .replace(re(`${B}(\\d)\\s+trăm\\s+rưỡi${E}`), "$150")
+    .replace(re(`${B}(\\d)\\s+trăm\\s+(\\d{2})${E}${NOT_COUNT}`), "$1$2")
+    .replace(re(`${B}(\\d)\\s+trăm(?=\\s+(?:nghìn|ngàn|k)${E}|\\s*[,.;]|\\s*$)`), "$100")
+    .replace(re(`${B}(\\d{1,2})\\s+chục(?:\\s+(?:nghìn|ngàn|k))?${E}`), (_, n) => `${n}0 nghìn`);
+  return spokenNumbersToDigits(t)
+    .replace(re(`${B}(\\d{1,2})\\s+chục(?:\\s+(?:nghìn|ngàn|k))?${E}`), (_, n) => `${n}0 nghìn`)
+    .replace(re(`${B}(\\d)\\s+xị${E}`), "$100 nghìn")
+    .replace(re(`${B}(\\d{1,2})\\s+củ(?=\\s+(?:rưỡi|\\d)|\\s*[,.;]|\\s*$)`), "$1 triệu")
+    .replace(re(`triệu\\s+rưỡi${E}`), "triệu 5")
+    .replace(re(`${B}(\\d{1,3})\\s*triệu\\s+(\\d{1,3})\\s*(?:nghìn|ngàn|k)${E}`), (_, a, b) => `${Number(a) * 1_000_000 + Number(b) * 1000} đồng`)
+    .replace(re(`${B}(\\d{1,3})\\s*(?:nghìn|ngàn|k)\\s+(?:rưỡi|(\\d)00)${E}${NOT_COUNT}`), (_, n, h) => `${Number(n) * 1000 + (h ? Number(h) : 5) * 100} đồng`);
+}
+
+// Ngày trong câu nói: "hôm qua", "tối qua", "3 ngày trước", "thứ bảy tuần trước", "ngày 5 tháng 12"…
+// -> { date, text đã bỏ phần ngày }
+const WORD_NUM = { một: 1, hai: 2, ba: 3, tư: 4, bốn: 4, năm: 5, sáu: 6, bảy: 7, bẩy: 7, tám: 8, chín: 9, mười: 10 };
+const NUM = `(\\d{1,2}|${Object.keys(WORD_NUM).join("|")})`;
+const numOf = (v) => WORD_NUM[v.toLowerCase()] ?? Number(v);
+function takeDate(text, today) {
+  const back = (n) => new Date(today.getFullYear(), today.getMonth(), today.getDate() - n, 12);
+  const cut = (m) => `${text.slice(0, m.index)} ${text.slice(m.index + m[0].length)}`.replace(/\s+/g, " ").trim();
+  const find = (source) => text.match(new RegExp(`${B}(?:hồi\\s+|vào\\s+|bữa\\s+)?(?:${source})${E}`, "iu"));
+  let m;
+  if ((m = find("hôm kia|hôm kìa"))) return { date: back(2), text: cut(m) };
+  if ((m = find("(?:hôm|sáng|trưa|chiều|tối|đêm) qua"))) return { date: back(1), text: cut(m) };
+  if ((m = find("(?:hôm|sáng|trưa|chiều|tối|đêm) nay"))) return { date: back(0), text: cut(m) };
+  if ((m = find(`(?:cách đây\\s+)?${NUM} ngày trước`))) return { date: back(Math.min(60, numOf(m[1]))), text: cut(m) };
+  if ((m = find("(?:thứ\\s+(hai|ba|tư|năm|sáu|bảy|bẩy|[2-7])|chủ nhật)(\\s+(?:tuần trước|tuần rồi))?(?:\\s+vừa rồi)?"))) {
+    const target = m[1] ? numOf(m[1]) - 1 : 7; // thứ Hai = 1 … chủ nhật = 7
+    const now = today.getDay() || 7;
+    const ago = m[2] ? now - target + 7 : (now - target + 7) % 7;
+    return { date: back(ago), text: cut(m) };
+  }
+  if ((m = find(`(?:ngày|mùng|mồng)(?:\\s+(?:mùng|mồng))?\\s+${NUM}(?!\\s*(?:nghìn|ngàn|k|triệu|tr|đồng|đ)${E})(?:\\s+tháng\\s+${NUM})?`))) {
+    const day = numOf(m[1]);
+    const month = m[2] ? numOf(m[2]) - 1 : today.getMonth();
+    let date = new Date(today.getFullYear(), month, day, 12);
+    if (date > back(0)) date = m[2] ? new Date(today.getFullYear() - 1, month, day, 12) : new Date(today.getFullYear(), month - 1, day, 12);
+    if (date.getDate() === day) return { date, text: cut(m) };
+  }
+  return { date: back(0), text };
 }
 
 // Câu nói thật thường không có dấu phẩy: "rau 15.000 thịt 85.000 trứng 32.000".
@@ -255,6 +313,14 @@ function splitByMoney(segment) {
     const digits = m[1].replace(/[.,]/g, "");
     return Boolean(m[2] || m[4]) || digits.length >= 4;
   });
+  if (strong.length === 0) {
+    // Nói tắt "rau 25 thịt 85 trứng 30": mỗi số sau tên món là giá (nghìn đồng)
+    const bare = [...segment.matchAll(/(\p{L}[\p{L}\s]*?)\s+(\d{2,3})(?=\s+\p{L}|\s*$)/gu)].filter((m) => {
+      const after = segment.slice(m.index + m[0].length).trim().split(/\s+/)[0]?.toLowerCase() || "";
+      return !COUNT_WORDS.has(after);
+    });
+    if (bare.length >= 2 && /\d\s*$/.test(segment)) return bare.map((m) => m[0].trim());
+  }
   if (strong.length < 2) return [segment];
 
   // Câu bắt đầu bằng số tiền ("25 nghìn tiền rau 80 nghìn tiền thịt"): cắt TRƯỚC mỗi số tiền
@@ -279,9 +345,13 @@ function splitByMoney(segment) {
 }
 
 // "Tiền rau" -> "Rau" (nhưng giữ "Tiền điện", "Tiền nước", "Tiền phòng"...)
-const KEEP_TIEN = /^tiền\s+(điện|nước|nhà|phòng|mạng|net|internet|wifi|gas|rác|ga)\b/iu;
+const KEEP_TIEN = /^tiền\s+(điện|nước|nhà|phòng|trọ|mạng|net|internet|wifi|gas|rác|ga)(?!\p{L})/iu;
+// "nay tôi mua…", "em mới mua…", "mua giùm…": bỏ phần thừa đầu câu
+const LEAD_RE = /^(?:(?:bữa nay|hồi nãy|nãy|nay|giùm|dùm|giúp|hộ|mới|vừa|đã)|(?:tôi|mình|tui|tao|em|anh|chị)(?=\s+(?:mới|vừa|đã|có|đi|bó|hộp|cái|chai|gói|kg)(?!\p{L}))|(?:tôi|mình|tui))\s+/iu;
+const EACH_RE = new RegExp(`${B}(?:mỗi|từng)\\s+(?:${UNITS})${E}|(?<=(?:nghìn|ngàn|k|đồng|đ|\\d)\\s+)(?:1|một|mỗi)\\s+(?:${UNITS})\\s*$`, "giu");
 function cleanItemName(name) {
   let n = name.replace(/^(nghìn|ngàn|đồng|đ)\s+/iu, "").replace(/\s+(nghìn|ngàn|đồng|đ)$/iu, "").trim();
+  for (let m = n.match(LEAD_RE); m; m = n.match(LEAD_RE)) n = n.slice(m[0].length).trim();
   if (/^tiền\s+/iu.test(n) && !KEEP_TIEN.test(n)) n = n.replace(/^tiền\s+/iu, "");
   return n.trim();
 }
@@ -291,16 +361,15 @@ function cleanItemName(name) {
 // "hai mươi lăm nghìn tiền rau với tám mươi nghìn tiền thịt"        (số đọc bằng chữ)
 // -> { items, source, date, title, place }
 export function parseSpeech(sentence, today = new Date()) {
-  let text = spokenNumbersToDigits(String(sentence || "").trim());
+  const when = takeDate(String(sentence || "").normalize("NFC").trim(), today);
+  let text = spokenMoney(when.text);
   const p = plain(text);
 
   let source = null;
   if (/tien mat|\bcash\b/.test(p)) source = "CASH";
   else if (/chuyen khoan|tai khoan|\bck\b|quet ma|\bqr\b|momo|zalopay/.test(p)) source = "ACCOUNT";
 
-  let date = toISO(today);
-  if (/hom kia/.test(p)) date = toISO(new Date(today.getTime() - 2 * 86400000));
-  else if (/hom qua/.test(p)) date = toISO(new Date(today.getTime() - 86400000));
+  const date = toISO(when.date);
 
   const placeMatch = text.match(PLACE_RE);
   const place = placeMatch ? cap(placeMatch[1].trim()) : "";
@@ -316,8 +385,12 @@ export function parseSpeech(sentence, today = new Date()) {
   let pendingName = "";
   const segments = text.split(SPLIT_RE).flatMap((seg) => splitByMoney((seg || "").trim()));
   for (const seg of segments) {
-    const s = (seg || "").trim();
+    let s = (seg || "").trim();
     if (!s) continue;
+    // "3 lon bia mỗi lon 15 nghìn", "2 chai nước 10 nghìn một chai": giá của MỘT cái
+    const each = s.replace(EACH_RE, " ");
+    const perOne = each !== s;
+    if (perOne) s = each.replace(/\s+/g, " ").trim();
     const money = findMoney(s);
     if (!money) {
       // Đoạn chỉ có tên ("rau" trong "rau và thịt 100k") -> gộp vào món có giá ngay sau
@@ -344,7 +417,7 @@ export function parseSpeech(sentence, today = new Date()) {
       pendingName = "";
     }
     name = cap(name) || "Khoản chi";
-    items.push(itemWithTotal(name, qty, unit, money.value));
+    items.push(itemWithTotal(name, qty, unit, perOne ? money.value * qty : money.value));
   }
 
   const title =
@@ -416,6 +489,19 @@ const MAX_LINE_AMOUNT = 50_000_000;
 const TABLE_HEADER = /(\bsl\b.*(gia|tien))|(ten hang)|(mat hang)|(don gia.*thanh tien)/;
 // Dòng tổng: các món kết thúc ở đây, sau đó là tiền khách đưa, tiền thối, lời cảm ơn...
 const TOTAL_LINE = /(tong cong|tong tien|tong thanh toan|can thanh toan|phai thanh toan|khach phai tra|^tong\b)/;
+
+// Ngày in trên hóa đơn (05/12/2026, 5-12-26): chỉ nhận ngày trong vòng 1 năm, không ở tương lai
+function receiptDate(lines, today = new Date()) {
+  for (const l of lines) {
+    const m = l.match(/(?<!\d)(\d{1,2})[/.-](\d{1,2})[/.-](20\d{2}|\d{2})(?!\d)/);
+    if (!m) continue;
+    const year = m[3].length === 2 ? 2000 + Number(m[3]) : Number(m[3]);
+    const d = new Date(year, Number(m[2]) - 1, Number(m[1]), 12);
+    const days = (today - d) / 86400000;
+    if (d.getDate() === Number(m[1]) && d.getMonth() === Number(m[2]) - 1 && days < 366 && toISO(d) <= toISO(today)) return toISO(d);
+  }
+  return "";
+}
 
 export function parseReceiptText(raw) {
   let lines = normalizeOcr(raw).split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
@@ -516,12 +602,21 @@ export function parseReceiptText(raw) {
         .replace(/[.:_-]{2,}/g, " ");
     }
     pendingName = "";
-    name = String(name).replace(/\s+/g, " ").trim();
+    name = String(name).replace(/\s+/g, " ").replace(/^[^\p{L}\d]+|[^\p{L}\d)%]+$/gu, "").trim();
     if (!name || letterCount(name) < 2 || amount < 500) continue;
     items.push(itemWithTotal(cap(name), qty, "", amount));
   }
   flushPending();
-  return { store, items, total, discount, source: source || paidBy };
+  // Không nhận ra dòng tổng (đọc sai chữ "Tổng"): món cuối bằng đúng tổng các món trước thì đó là dòng tổng
+  if (!total && items.length > 2) {
+    const last = items[items.length - 1];
+    const rest = items.slice(0, -1).reduce((n, it) => n + it.qty * it.price, 0);
+    if (rest > 0 && last.qty * last.price === rest - discount) {
+      total = rest - discount;
+      items.pop();
+    }
+  }
+  return { store, items, total, discount, source: source || paidBy, date: receiptDate(storeLines) };
 }
 
 // Tổng tiền từng danh mục: [{ category, amount, count }] lớn trước

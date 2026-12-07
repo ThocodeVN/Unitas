@@ -9,6 +9,8 @@ import {
 } from "../services/notificationApi";
 import Avatar from "./Avatar";
 import Icon from "./Icon";
+import PushSetup from "./PushSetup";
+import { setBadge } from "../utils/push";
 import "../styles/notifications.css";
 
 const POLL_MS = 30_000; // tự kiểm tra thông báo mới mỗi 30 giây
@@ -114,6 +116,12 @@ export default function NotificationBell() {
       document.removeEventListener("visibilitychange", onVisible);
     };
   }, [refresh]);
+
+  // Số đỏ trên biểu tượng app khớp với chuông (chỉ khi đã tải xong)
+  const loaded = items !== null;
+  useEffect(() => {
+    if (loaded) setBadge(unread);
+  }, [loaded, unread]);
 
   const setUnreadCount = (n) => {
     lastUnread.current = n;
@@ -246,6 +254,7 @@ export default function NotificationBell() {
             ))
           )}
         </div>
+        <PushSetup open={open} />
         <label className="nb-setting">
           <input type="checkbox" checked={showActivity} onChange={toggleActivity} />
           <span>

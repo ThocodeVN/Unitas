@@ -2,7 +2,7 @@ import path from "node:path";
 import { createWorker } from "tesseract.js";
 
 // Đọc chữ trên ảnh hóa đơn bằng Tesseract (miễn phí, chạy ngay trên máy chủ).
-// Chỉ dùng khi không có AI (Claude hoặc Ollama, xem aiParser.js).
+// Chỉ dùng khi không có AI (xem aiParser.js) và máy người dùng không tự đọc được (xem frontend utils/ocr.js).
 // Lần đầu sẽ tải gói tiếng Việt + tiếng Anh (vài MB) và lưu vào backend/.tesseract-cache,
 // các lần sau dùng lại nên nhanh hơn.
 
@@ -14,7 +14,11 @@ let workerPromise = null;
 function getWorker() {
   if (!workerPromise) {
     workerPromise = (async () => {
-      const worker = await createWorker(["vie", "eng"], 1, { cachePath: CACHE_DIR });
+      const worker = await createWorker("vie", 1, {
+        cachePath: CACHE_DIR,
+        // Không có dòng này thì một ảnh hỏng làm sập cả máy chủ
+        errorHandler: (err) => console.error("Tesseract:", err),
+      });
       // 4 = một cột chữ, dòng dài ngắn khác nhau: hợp với hóa đơn
       await worker.setParameters({ tessedit_pageseg_mode: "4", preserve_interword_spaces: "1" });
       return worker;
@@ -37,6 +41,13 @@ export async function readReceiptText(dataUrl) {
   const base64 = String(dataUrl).split(",")[1] || "";
   const image = Buffer.from(base64, "base64");
   const worker = await withTimeout(getWorker(), TIMEOUT_MS);
-  const { data } = await withTimeout(worker.recognize(image), TIMEOUT_MS);
-  return data.text || "";
+  try {
+    const { data } = await withTimeout(worker.recognize(image), TIMEOUT_MS);
+    return data.text || "";
+  } catch (err) {
+    // Bộ đọc có thể đang kẹt: bỏ đi, lần sau tạo cái mới
+    workerPromise = null;
+    worker.terminate().catch(() => {});
+    throw err instanceof Error ? err : new Error(String(err));
+  }
 }

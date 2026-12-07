@@ -1,5 +1,6 @@
 import Room from "../room/roomModel.js";
 import Notification from "./notificationModel.js";
+import { pushNotifications } from "./push.js";
 
 const same = (a, b) => String(a) === String(b);
 
@@ -42,7 +43,9 @@ export async function notify({
         own: true, // nhật ký việc chính mình làm
       });
     }
-    if (docs.length) await Notification.insertMany(docs);
+    if (!docs.length) return;
+    await Notification.insertMany(docs);
+    pushNotifications(docs); // đẩy ra điện thoại, không bắt thao tác chính phải chờ
   } catch (err) {
     console.error("Không ghi được thông báo:", err.message);
   }

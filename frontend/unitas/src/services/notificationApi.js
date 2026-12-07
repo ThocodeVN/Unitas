@@ -1,9 +1,10 @@
 const BASE_URL = import.meta.env.VITE_API_URL || "/api";
 
-async function request(method, path) {
+async function request(method, path, body) {
   const res = await fetch(`${BASE_URL}${path}`, {
     method,
     credentials: "include",
+    ...(body ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {}),
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
@@ -31,3 +32,9 @@ export const saveNotificationSettings = (showRoomActivity) =>
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ showRoomActivity }),
   }).then((r) => r.json());
+
+// ---------- Thông báo đẩy ra điện thoại ----------
+export const getPushKey = () => request("GET", "/notifications/push").then((d) => d.publicKey);
+export const savePush = (subscription) => request("POST", "/notifications/push", subscription);
+export const removePush = (endpoint) => request("POST", "/notifications/push/remove", { endpoint });
+export const testPush = () => request("POST", "/notifications/push/test");
