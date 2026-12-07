@@ -916,7 +916,9 @@
     width: 100%;
     max-width: none;
     max-height: 88vh;
+    max-height: 88dvh;
     overflow-y: auto;
+    overscroll-behavior: contain;
     border-width: 1px 0 0;
     border-radius: 20px 20px 0 0;
     padding-bottom: env(safe-area-inset-bottom);
@@ -941,6 +943,7 @@
      tắt khi bảng đang mở để tấm trượt nằm đúng đáy màn hình */
   .db-app .db-top:has(.um-panel) {
     background: var(--db-bg);
+    -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
 }
