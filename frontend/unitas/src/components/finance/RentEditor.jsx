@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Icon from "../Icon";
 import { formatVND } from "../../utils/format";
 import { noAccent } from "../../utils/vietqr";
@@ -20,14 +20,14 @@ let seq = 0;
 const toRow = (item) => ({
   key: `r${++seq}`,
   name: item.name,
-  amount: item.variable && !item.amount ? "" : String(item.amount ?? ""),
+  amount: item.amount ? String(item.amount) : "",
   perPerson: Boolean(item.perPerson),
   variable: Boolean(item.variable),
 });
 const looseName = (s) => noAccent(s).toLowerCase().replace(/^tien\s+/, "").replace(/\s+/g, " ").trim();
 const group = (v) => (v === "" ? "" : Number(v).toLocaleString("vi-VN"));
 
-export default function RentEditor({ bill, memberCount, onSaved, onCancel }) {
+export default function RentEditor({ bill, memberCount, initialFile, onSaved, onCancel }) {
   const [rows, setRows] = useState(() => (bill.items.length ? bill.items : TEMPLATES.slice(0, 3)).map(toRow));
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
@@ -70,6 +70,14 @@ export default function RentEditor({ bill, memberCount, onSaved, onCancel }) {
     }
   };
 
+  // Bấm "Quét phiếu thu" ở ngoài: mở khung nhập và đọc ảnh luôn
+  const scanned = useRef(null);
+  useEffect(() => {
+    if (!initialFile || scanned.current === initialFile) return;
+    scanned.current = initialFile;
+    scanBill(initialFile);
+  });
+
   const save = async () => {
     setError("");
     const items = rows
@@ -107,7 +115,7 @@ export default function RentEditor({ bill, memberCount, onSaved, onCancel }) {
               <input
                 inputMode="numeric"
                 value={group(r.amount)}
-                placeholder={r.variable ? "Nhập tháng này" : "0"}
+                placeholder="Nhập số tiền"
                 onChange={(e) => setRow(r.key, { amount: e.target.value.replace(/\D/g, "").replace(/^0+(?=\d)/, "").slice(0, 12) })}
               />
               <span aria-hidden="true">₫</span>

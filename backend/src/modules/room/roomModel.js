@@ -51,6 +51,20 @@ const roomSchema = new mongoose.Schema({
     min: [0, "Cash balance cannot be negative"],
   },
   // Quỹ sinh hoạt (tiền quỹ không tính phần tiền nhà đang giữ) dưới mức này thì nhắc thủ quỹ gọi góp thêm
+  // Tự xác nhận đóng tiền qua SePay (finance/sepay.js). Chỉ giữ mã băm của khóa, không tải kèm phòng.
+  sepay: {
+    type: new mongoose.Schema(
+      {
+        keyHash: String,
+        by: mongoose.Schema.Types.ObjectId, // thủ quỹ đã kết nối
+        connectedAt: Date,
+        lastEventAt: Date,
+        lastIssue: String,
+      },
+      { _id: false },
+    ),
+    select: false,
+  },
   livingAlert: { type: Number, default: 100_000, min: 0 },
 });
 

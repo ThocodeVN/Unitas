@@ -532,7 +532,7 @@ function CashflowCard({ cashflow, ledger }) {
           {ledger?.ok
             ? "Tổng mọi giao dịch từ trước tới nay đúng bằng số dư quỹ."
             : `Theo giao dịch quỹ phải còn ${formatVND(ledger?.fromTransactions)}, nhưng số dư đang ghi là ${formatVND(ledger?.balance)}. ` +
-              "Thủ quỹ nên đối soát lại ở trang Quỹ chung."}
+              "Thủ quỹ nên kiểm tra lại các giao dịch."}
         </span>
       </div>
     </section>

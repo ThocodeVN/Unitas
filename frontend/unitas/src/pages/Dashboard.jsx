@@ -4,9 +4,9 @@ import Avatar from "../components/Avatar";
 import Icon from "../components/Icon";
 import { PayQrDialog } from "../components/BankQr";
 import { formatVND } from "../utils/format";
-import { callName } from "../utils/callName";
 import { getDashboardSummary } from "../services/dashboardApi";
 import { createPayment } from "../services/billApi";
+import { useAutoPaid } from "../utils/useAutoPaid";
 import "../styles/overview.css";
 
 // Trang Tổng quan: mở ra là biết ngay việc cần làm (đóng tiền, lịch trực) và tình hình quỹ.
@@ -22,9 +22,9 @@ const CATEGORY_COLORS = {
 };
 const EXTRA_COLORS = ["#d08c5b", "#6f8fc9", "#b58bab", "#7fb38f", "#c9a86f"];
 const PARTS = [
-  { key: "rentHeld", label: "Tiền nhà đang giữ", color: "#e3b51e" },
-  { key: "memberOwed", label: "Giữ hộ thành viên", color: "#5fa8d3" },
-  { key: "balance", label: "Quỹ sinh hoạt", color: "#5fb58a" },
+  { key: "rentHeld", label: "Tiền nhà", color: "#e3b51e" },
+  { key: "memberOwed", label: "Giữ hộ", color: "#5fa8d3" },
+  { key: "balance", label: "Sinh hoạt", color: "#5fb58a" },
 ];
 const STATE = {
   paid: { icon: "✓", label: "Đã đóng đủ" },
@@ -33,6 +33,7 @@ const STATE = {
   none: { icon: "–", label: "Không phải đóng" },
 };
 
+const signedVND = (n) => (n < 0 ? `−${formatVND(-n)}` : formatVND(n));
 const todayVN = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }).format(new Date());
 const addDays = (s, n) => {
   const d = new Date(`${s}T00:00:00Z`);
@@ -40,15 +41,6 @@ const addDays = (s, n) => {
   return d.toISOString().slice(0, 10);
 };
 const dm = (s) => `${s.slice(8, 10)}/${s.slice(5, 7)}`;
-const ago = (v) => {
-  const mins = Math.max(0, Math.round((Date.now() - new Date(v)) / 60000));
-  if (mins < 1) return "vừa xong";
-  if (mins < 60) return `${mins} phút trước`;
-  const h = Math.round(mins / 60);
-  if (h < 24) return `${h} giờ trước`;
-  return `${Math.round(h / 24)} ngày trước`;
-};
-const signedVND = (n) => (n < 0 ? `−${formatVND(-n)}` : formatVND(n));
 
 function initials(name = "") {
   return name.trim().split(/\s+/).slice(-2).map((p) => p[0]).join("").toUpperCase();
@@ -59,36 +51,26 @@ function DutyTime({ time }) {
   return <span className="db-time any">Trong ngày</span>;
 }
 
-// Vòng tròn chi tiêu theo danh mục ("Khác" luôn ở cuối)
-function SpendDonut({ rows, total }) {
+// Đã chi vào đâu: một thanh màu + 3 danh mục lớn nhất ("Khác" luôn ở cuối)
+function SpendBar({ rows, total }) {
   const list = [...rows]
     .filter((r) => r.amount > 0)
     .sort((a, b) => (a.category === "Khác") - (b.category === "Khác") || b.amount - a.amount)
     .map((r, i) => ({ ...r, color: CATEGORY_COLORS[r.category] || EXTRA_COLORS[i % EXTRA_COLORS.length] }));
-  // Mỗi danh mục một cung: từ tổng % các danh mục trước tới tổng % kể cả nó
   const pct = (r) => (total ? (r.amount / total) * 100 : 0);
-  const stops = list.map((r, i) => {
-    const from = list.slice(0, i).reduce((s, x) => s + pct(x), 0);
-    return `${r.color} ${from}% ${from + pct(r)}%`;
-  });
-  const top = list.slice(0, 3);
   return (
-    <div className="ov-donut-wrap">
-      <div className="ov-donut" style={{ background: list.length ? `conic-gradient(${stops.join(", ")})` : undefined }} role="img" aria-label={list.map((r) => `${r.category} ${formatVND(r.amount)}`).join(", ") || "Chưa có khoản chi"}>
-        <span>{list.length}<small>danh mục</small></span>
+    <>
+      <div className="db-bar ov-cash-bar" role="img" aria-label={list.map((r) => `${r.category} ${formatVND(r.amount)}`).join(", ") || "Chưa có khoản chi"}>
+        {list.map((r) => <i key={r.category} style={{ width: `${pct(r)}%`, background: r.color }} />)}
       </div>
-      <ul className="ov-donut-legend">
-        {top.length === 0 && <li className="ov-muted">Chưa có khoản chi nào</li>}
-        {top.map((r) => (
-          <li key={r.category}>
-            <i style={{ background: r.color }} />
-            <span>{r.category}</span>
-            <b>{total ? Math.round((r.amount / total) * 100) : 0}%</b>
-          </li>
+      <ul className="ov-cash-cats">
+        {list.length === 0 && <li>Chưa có khoản chi nào</li>}
+        {list.slice(0, 3).map((r) => (
+          <li key={r.category}><i style={{ background: r.color }} />{r.category} <b>{Math.round(pct(r))}%</b></li>
         ))}
-        {list.length > 3 && <li className="ov-muted">+{list.length - 3} danh mục khác</li>}
+        {list.length > 3 && <li>+{list.length - 3}</li>}
       </ul>
-    </div>
+    </>
   );
 }
 
@@ -117,30 +99,32 @@ export default function Dashboard() {
 
   const today = todayVN();
   const fundBalance = summary?.fundBalance ?? room.fundBalance;
-  const firstName = callName(me?.fullName);
   const collected = summary?.collected;
   const spent = summary?.spent;
   const bd = summary?.breakdown;
   const bill = summary?.bill;
   const my = bill?.my;
   const duties = Array.isArray(summary?.duties) ? summary.duties : null;
-  const activity = summary?.activity || [];
   const progress = collected?.target ? Math.min(100, Math.round((collected.amount / collected.target) * 100)) : 0;
   const change = spent?.previous ? Math.round(((spent.amount - spent.previous) / spent.previous) * 100) : null;
-  const positive = PARTS.map((p) => Math.max(0, bd?.[p.key] ?? 0));
-  const positiveTotal = positive.reduce((s, v) => s + v, 0);
   const livingLow = bd && (bd.balance < 0 || bd.low);
   const owing = (bill?.members || []).filter((m) => !m.isMe && (m.state === "due" || m.state === "pending"));
   const weekDays = summary?.myWeek ? Array.from({ length: 7 }, (_, i) => addDays(summary.myWeek.monday, i)) : [];
-  const payNote = `UNITAS ${summary?.inviteCode || room.inviteCode || ""} ${bill?.period || ""} ${me?.username || ""} ${my?.remaining || 0}`.replace(/\s+/g, " ").trim();
+  const autoPay = Boolean(bill?.autoPay && !isTreasurer);
+  const payNote = bill?.autoPay ? `${bill.payCode} ${me?.username || ""}`.trim() : `UNITAS ${summary?.inviteCode || room.inviteCode || ""} ${bill?.period || ""} ${me?.username || ""} ${my?.remaining || 0}`.replace(/\s+/g, " ").trim();
+
+  const paidDone = (message) => {
+    setPayOpen(false);
+    setNotice(message);
+    setAttempt((n) => n + 1);
+  };
+  useAutoPaid(autoPay && payOpen && !payBusy, bill?.period, (_, v) => paidDone(`Quỹ đã nhận ${formatVND(v)} của bạn.`));
 
   const markPaid = async () => {
     setPayBusy(true);
     try {
-      await createPayment(bill.period, { amount: my.remaining, source: "ACCOUNT" });
-      setPayOpen(false);
-      setNotice(isTreasurer ? "Đã ghi nhận bạn đóng tiền vào quỹ." : "Đã báo đóng tiền. Tiền vào quỹ khi thủ quỹ xác nhận.");
-      setAttempt((n) => n + 1);
+      const { auto } = await createPayment(bill.period, { amount: my.remaining, source: "ACCOUNT" });
+      paidDone(auto ? "Tiền này đã được tự ghi nhận rồi." : isTreasurer ? "Đã ghi nhận bạn đóng tiền vào quỹ." : "Đã báo đóng tiền. Tiền vào quỹ khi thủ quỹ xác nhận.");
     } catch (err) {
       setNotice(err.message);
     } finally {
@@ -150,41 +134,63 @@ export default function Dashboard() {
 
   return (
     <div className="ov-page">
-      <section className="db-welcome ov-welcome">
-        <div>
-          <p className="db-eyebrow">Tổng quan phòng</p>
-          <h2 className="db-welcome-title">Xin chào, {firstName}</h2>
-          <p className="db-hello">Tình hình hiện tại của <strong>{room.roomName}</strong>.</p>
-        </div>
-      </section>
-
-      {/* ---------- 7. Nút nhanh ---------- */}
-      <nav className={`ov-quick${isTreasurer ? "" : " is-three"}`} aria-label="Thao tác nhanh">
-        {my?.remaining > 0 ? (
-          <button type="button" className="ov-quick-btn is-primary" onClick={() => setPayOpen(true)}>
-            <QuickText icon="wallet" title="Đóng tiền" hint={`Còn ${formatVND(my.remaining)}`} />
-          </button>
-        ) : (
-          <Link to="/thanh-toan" className="ov-quick-btn is-gold">
-            <QuickText icon="wallet" title="Thanh toán" hint="Tháng này của bạn" />
-          </Link>
-        )}
-        <Link to="/giao-dich?them=1" className="ov-quick-btn is-green">
-          {isTreasurer ? (
-            <QuickText icon="receipt" title="Thêm khoản chi" hint="Chi từ quỹ chung" />
-          ) : (
-            <QuickText icon="receipt" title="Ghi trả trước" hint="Quỹ trả lại sau" />
+      {/* ---------- Quỹ phòng: số quan trọng nhất, đặt đầu trang (lời chào nằm ở thanh trên) ---------- */}
+      <div className="ov-top">
+        <section className={`db-card db-fund ov-fund${livingLow ? " ov-fund-low" : ""}`} aria-label="Quỹ phòng">
+          <div className="ov-fund-head">
+            <div className="db-lbl">Quỹ phòng hiện có</div>
+            {isTreasurer && bd?.pocketTodo?.count > 0 && (
+              <Link className="ov-refund" to="/thanh-toan?mo=tra-truoc" title={`${bd.pocketTodo.count} khoản thành viên trả trước`}>
+                Trả lại {formatVND(bd.pocketTodo.amount)} <span aria-hidden="true">›</span>
+              </Link>
+            )}
+          </div>
+          <div className="db-big">{formatVND(fundBalance)}</div>
+          {bd && (
+            <div className="ov-split" aria-hidden="true">
+              {PARTS.map((p) => bd[p.key] > 0 && <i key={p.key} style={{ flexGrow: bd[p.key], background: p.color }} />)}
+            </div>
           )}
-        </Link>
-        <Link to="/viec-phong" className="ov-quick-btn is-blue">
-          <QuickText icon="calendar" title="Lịch trực" hint="Việc vệ sinh" />
-        </Link>
-        {isTreasurer && (
-          <Link to="/thanh-toan" className="ov-quick-btn is-violet">
-            <QuickText icon="users" title="Gọi góp" hint="Góp sinh hoạt" />
+          {bd && (
+            <ul className="ov-parts">
+              {PARTS.map((p) => (
+                <li key={p.key} className={p.key === "balance" && bd.balance < 0 ? "is-bad" : ""}>
+                  <span><i style={{ background: p.color }} />{p.label}</span>
+                  <b>{signedVND(bd[p.key] ?? 0)}</b>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        {/* ---------- 7. Nút nhanh ---------- */}
+        <nav className={`ov-quick${isTreasurer ? "" : " is-three"}`} aria-label="Thao tác nhanh">
+          {my?.remaining > 0 ? (
+            <button type="button" className="ov-quick-btn is-primary" onClick={() => setPayOpen(true)}>
+              <QuickText icon="wallet" title="Đóng tiền" hint={`Còn ${formatVND(my.remaining)}`} />
+            </button>
+          ) : (
+            <Link to="/thanh-toan" className="ov-quick-btn is-gold">
+              <QuickText icon="wallet" title="Thanh toán" hint="Tháng này của bạn" />
+            </Link>
+          )}
+          <Link to="/giao-dich?them=1" className="ov-quick-btn is-green">
+            {isTreasurer ? (
+              <QuickText icon="receipt" title="Thêm khoản chi" hint="Chi từ quỹ chung" />
+            ) : (
+              <QuickText icon="receipt" title="Ghi trả trước" hint="Quỹ trả lại sau" />
+            )}
           </Link>
-        )}
-      </nav>
+          <Link to="/viec-phong" className="ov-quick-btn is-blue">
+            <QuickText icon="calendar" title="Lịch trực" hint="Việc vệ sinh" />
+          </Link>
+          {isTreasurer && (
+            <Link to="/thanh-toan" className="ov-quick-btn is-violet">
+              <QuickText icon="users" title="Gọi góp" hint="Góp sinh hoạt" />
+            </Link>
+          )}
+        </nav>
+      </div>
 
       {/* ---------- Phòng mới: các bước cần làm (thủ quỹ, tự ẩn khi xong hết) ---------- */}
       {summary?.setup && Object.values(summary.setup).some((v) => !v) && (
@@ -230,36 +236,8 @@ export default function Dashboard() {
           </h2>
           {!bill ? (
             <div className="db-empty">Đang tải…</div>
-          ) : my?.remaining > 0 ? (
-            <div className="ov-mine-due">
-              <div>
-                <span className="ov-muted">{bill.closed ? `Còn phải đóng · hạn ${dm(bill.dueDate)}` : "Góp quỹ sinh hoạt"}</span>
-                <strong className={bill.closed && bill.daysLeft < 0 ? "is-late" : ""}>{formatVND(my.remaining)}</strong>
-                <small className="ov-muted">
-                  {bill.closed && bill.daysLeft !== null
-                    ? bill.daysLeft < 0 ? `Quá hạn ${-bill.daysLeft} ngày` : bill.daysLeft === 0 ? "Hạn là hôm nay" : `Còn ${bill.daysLeft} ngày`
-                    : "Tiền nhà chưa chốt"}
-                  {my.pending > 0 && ` · ${formatVND(my.pending)} chờ xác nhận`}
-                </small>
-              </div>
-              <button type="button" className="db-btn" onClick={() => setPayOpen(true)}>Đóng tiền</button>
-            </div>
-          ) : my?.pending > 0 ? (
-            <div className="ov-mine-ok is-wait"><b>⏳ Chờ thủ quỹ xác nhận</b><span>{formatVND(my.pending)} bạn báo đã đóng</span></div>
           ) : (
-            <div className="ov-mine-ok">
-              <b>✓ Tháng này bạn đã đóng đủ</b>
-              <span>
-                {my?.paid ? `Đã đóng ${formatVND(my.paid)}` : bill.closed ? "Không phải đóng thêm" : "Thủ quỹ chưa chốt tiền nhà"}
-                {my?.creditNext > 0 && ` · ${formatVND(my.creditNext)} trừ vào tháng sau`}
-              </span>
-            </div>
-          )}
-          {my && (my.mustPay > 0 || my.paid > 0) && <MyBreakdown my={my} closed={bill.closed} />}
-          {bill?.latestTopup && (
-            <p className="ov-topup">
-              Đợt góp gần nhất: <b>{bill.latestTopup.name}</b> · {formatVND(bill.latestTopup.unitAmount)}/người
-            </p>
+            <MyPayments my={my} bill={bill} onPay={() => setPayOpen(true)} />
           )}
           {isTreasurer && owing.length > 0 && (
             <div className="ov-owing">
@@ -314,105 +292,59 @@ export default function Dashboard() {
         </article>
       </section>
 
-      {/* ---------- 3 chỉ số ---------- */}
-      <section className="db-grid3" aria-label="Chỉ số phòng">
-        {/* 2. Quỹ + phần chia */}
-        <article className={`db-card db-fund${livingLow ? " ov-fund-low" : ""}`}>
-          <div className="db-lbl">Quỹ phòng hiện có</div>
-          <div className="db-big">{formatVND(fundBalance)}</div>
-          {bd && (
-            <>
-              <div className="ov-split">
-                {positiveTotal > 0 ? PARTS.map((p, i) => positive[i] > 0 && <i key={p.key} style={{ width: `${(positive[i] / positiveTotal) * 100}%`, background: p.color }} />) : <i className="is-empty" />}
-              </div>
-              <ul className="ov-split-legend">
-                {PARTS.map((p) => (
-                  <li key={p.key} className={p.key === "balance" && livingLow ? (bd.balance < 0 ? "is-bad" : "is-warn") : ""}>
-                    <i style={{ background: p.color }} />
-                    <span>{p.label}</span>
-                    <b>{signedVND(bd[p.key] ?? 0)}</b>
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
-        </article>
-
-        {/* 3. Đã thu + ai đã đóng */}
-        <article className="db-card">
+      {/* ---------- Thu chi tháng này: một thẻ, hai nửa ---------- */}
+      <section className="db-card ov-cash" aria-label={`Thu chi ${monthLabel}`}>
+        <div className="ov-cash-half">
           <div className="db-lbl">Đã thu {monthLabel}</div>
           {collected ? (
             <>
-              <div className="db-big">{formatVND(collected.amount)}</div>
+              <div className="ov-cash-amount">
+                <strong>{formatVND(collected.amount)}</strong>
+                <small>/ {formatVND(collected.target)}</small>
+              </div>
               <div className="db-bar"><i style={{ width: `${progress}%` }} /></div>
-              <div className="db-meta">Mục tiêu {formatVND(collected.target)} · {collected.paid}/{collected.members} người đã đóng đủ</div>
-              <div className="ov-payers">
-                {(bill?.members || []).map((m) => (
-                  <span key={m.userId} className={`ov-payer is-${m.state}`} title={`${m.fullName}: ${STATE[m.state]?.label}`}>
-                    <Avatar user={m} size={30} />
-                    <i aria-hidden="true">{STATE[m.state]?.icon}</i>
-                    <small>{m.isMe ? "Bạn" : callName(m.fullName, "?")}</small>
-                  </span>
-                ))}
+              <div className="ov-cash-foot">
+                <span className="db-meta">{collected.paid}/{collected.members} người đã đóng đủ</span>
+                <span className="ov-payers">
+                  {(bill?.members || []).map((m) => (
+                    <span key={m.userId} className={`ov-payer is-${m.state}`} role="img" aria-label={`${m.fullName}: ${STATE[m.state]?.label}`} title={`${m.fullName}: ${STATE[m.state]?.label}`}>
+                      <Avatar user={m} size={26} />
+                      <i aria-hidden="true">{STATE[m.state]?.icon}</i>
+                    </span>
+                  ))}
+                </span>
               </div>
             </>
           ) : (
             <div className="db-unavailable">Thủ quỹ chưa đặt khoản tiền nhà tháng này.</div>
           )}
-        </article>
-
-        {/* 1. Đã chi + vòng tròn */}
-        <article className="db-card">
+        </div>
+        <div className="ov-cash-half">
           <div className="db-lbl">Đã chi {monthLabel}</div>
-          <div className="db-big">{formatVND(spent?.amount || 0)}</div>
-          <SpendDonut rows={spent?.byCategory || []} total={spent?.amount || 0} />
-          <div className="db-meta">
-            {change === null ? (
-              "Chưa có số liệu tháng trước để so sánh"
-            ) : (
-              <span className={change > 0 ? "ov-up" : "ov-down"}>{change > 0 ? "▲" : change < 0 ? "▼" : "="} {Math.abs(change)}% so với tháng trước</span>
+          <div className="ov-cash-amount">
+            <strong>{formatVND(spent?.amount || 0)}</strong>
+            {change !== null && (
+              <small className={change > 0 ? "ov-up" : "ov-down"}>{change > 0 ? "▲" : change < 0 ? "▼" : "="} {Math.abs(change)}% so với tháng trước</small>
             )}
           </div>
-        </article>
+          <SpendBar rows={spent?.byCategory || []} total={spent?.amount || 0} />
+        </div>
       </section>
-
-      {/* ---------- 6. Hoạt động gần đây ---------- */}
-      {activity.length > 0 && (
-        <section className="db-card ov-activity">
-          <h2 className="db-section-title">
-            Hoạt động gần đây
-            <Link className="db-link" to="/giao-dich">Xem giao dịch</Link>
-          </h2>
-          <ul>
-            {activity.map((a) => (
-              <li key={`${a.type}-${a.id}`}>
-                <Link to={a.link}>
-                  <span className={`ov-act-icon is-${a.type.toLowerCase()}`} aria-hidden="true">{a.type === "IN" ? "+" : a.type === "OUT" ? "−" : "✓"}</span>
-                  <span className="ov-act-main">
-                    <b>{a.who ? `${a.who} · ` : ""}{a.text}</b>
-                    <small>{ago(a.at)}</small>
-                  </span>
-                  {a.amount ? <strong className={`ov-act-amount is-${a.type.toLowerCase()}`}>{a.type === "IN" ? "+" : "−"}{formatVND(a.amount)}</strong> : null}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
 
       {payOpen && my?.remaining > 0 && (
         <PayQrDialog
           title={`Đóng tiền ${monthLabel}`}
-          subtitle="Quét mã để chuyển cho thủ quỹ, rồi bấm báo đã đóng"
+          subtitle={autoPay ? "Quét mã và chuyển khoản, app tự ghi nhận" : "Quét mã để chuyển cho thủ quỹ, rồi bấm báo đã đóng"}
           bank={bill.treasurerBank}
           amount={my.remaining}
           note={payNote}
           onClose={() => setPayOpen(false)}
         >
+          {autoPay && <p className="fn-dlg-wait" role="status">Đang chờ tiền về. Nhớ giữ nguyên nội dung chuyển khoản.</p>}
           <footer className="pf-foot">
             <button className="pf-btn pf-btn--ghost" type="button" disabled={payBusy} onClick={() => setPayOpen(false)}>Để sau</button>
             <button className="pf-btn" type="button" disabled={payBusy} onClick={markPaid}>
-              {payBusy ? "Đang gửi…" : isTreasurer ? "Ghi nhận đã đóng" : "Tôi đã chuyển xong"}
+              {payBusy ? "Đang gửi…" : isTreasurer ? "Ghi nhận đã đóng" : autoPay ? "Báo thủ quỹ" : "Tôi đã chuyển xong"}
             </button>
           </footer>
         </PayQrDialog>
@@ -435,49 +367,65 @@ function QuickText({ icon, title, hint }) {
   );
 }
 
-// Thẻ "Tiền nhà của bạn": số phải đóng gồm những gì + mấy lần đóng gần nhất
-function MyBreakdown({ my, closed }) {
-  const minus = (v) => `−${formatVND(v)}`;
-  const lines = [];
-  const rentGross = my.rentDue + my.fundCreditShare;
-  if (rentGross > 0) lines.push({ label: closed ? "Tiền nhà" : "Tiền nhà (chưa chốt)", value: formatVND(rentGross) });
-  if (my.fundCreditShare > 0) lines.push({ label: "Trừ quỹ dư", value: minus(my.fundCreditShare), good: true });
-  if (my.topupDue > 0) lines.push({ label: "Góp sinh hoạt", value: formatVND(my.topupDue) });
-  if (my.carry > 0) lines.push({ label: "Dư tháng trước", value: minus(my.carry), good: true });
-  if (my.carry < 0) lines.push({ label: "Nợ tháng trước", value: formatVND(-my.carry) });
+// Thẻ "Tiền nhà của bạn": đã đóng bao nhiêu, còn bao nhiêu, các lần đóng trong tháng
+function MyPayments({ my, bill, onPay }) {
+  const paid = my?.paid || 0;
+  const left = my?.remaining || 0;
+  const pending = my?.pending || 0;
+  const late = left > 0 && bill.closed && bill.daysLeft < 0;
+  const leftNote =
+    left > 0
+      ? !bill.closed || bill.daysLeft === null
+        ? "Góp quỹ sinh hoạt"
+        : late
+          ? `Quá hạn ${-bill.daysLeft} ngày`
+          : bill.daysLeft === 0
+            ? "Hạn là hôm nay"
+            : `Hạn ${dm(bill.dueDate)} (${bill.daysLeft} ngày)`
+      : pending > 0
+        ? "Chờ thủ quỹ xác nhận"
+        : bill.closed
+          ? "✓ Đã đóng đủ"
+          : "Tiền nhà chưa chốt";
+  const recent = my?.recent || [];
 
   return (
-    <div className="ov-break">
-      {lines.length > 0 && (
-        <ul className="ov-lines">
-          {lines.map((l) => (
-            <li key={l.label} className={l.good ? "is-good" : ""}>
-              <span>{l.label}</span>
-              <b>{l.value}</b>
-            </li>
-          ))}
-          <li className="is-total">
-            <span>Phải đóng</span>
-            <b>{formatVND(my.mustPay)}</b>
-          </li>
-        </ul>
+    <div className="ov-pay">
+      <div className="ov-pay-tiles">
+        <div className={`ov-pay-tile${paid > 0 ? " is-ok" : ""}`}>
+          <span>Đã đóng</span>
+          <strong>{formatVND(paid)}</strong>
+          <small>{my?.creditNext > 0 ? `Dư ${formatVND(my.creditNext)} cho tháng sau` : pending > 0 ? `${formatVND(pending)} chờ xác nhận` : "Trong tháng này"}</small>
+        </div>
+        <div className={`ov-pay-tile${late ? " is-late" : left > 0 ? " is-due" : ""}`}>
+          <span>Chưa đóng</span>
+          <strong>{formatVND(left)}</strong>
+          <small>{leftNote}</small>
+        </div>
+      </div>
+
+      {left > 0 && (
+        <button type="button" className="db-btn ov-pay-btn" onClick={onPay}>Đóng tiền</button>
       )}
 
-      {my.recent?.length > 0 && (
-        <div className="ov-recent">
-          <span className="ov-muted">Lần đóng gần đây</span>
-          <ul>
-            {my.recent.map((p, i) => (
-              <li key={`${p.at}-${i}`}>
-                <span className="ov-recent-date">{new Date(p.at).toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit" })}</span>
-                <b>{formatVND(p.amount)}</b>
-                <span className={`ov-recent-tag ${p.status === "CONFIRMED" ? "is-ok" : "is-wait"}`}>
-                  {p.status === "CONFIRMED" ? "Đã nhận" : "Chờ xác nhận"}
+      {recent.length > 0 ? (
+        <ul className="ov-pay-list" aria-label="Các lần đóng gần đây">
+          {recent.map((p, i) => {
+            const ok = p.status === "CONFIRMED";
+            return (
+              <li key={`${p.at}-${i}`} className={ok ? "is-ok" : "is-wait"}>
+                <i aria-hidden="true">{ok ? "✓" : "…"}</i>
+                <span>
+                  <b>{ok ? "Đã nhận" : "Chờ xác nhận"}</b>
+                  <small>{new Date(p.at).toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit" }).replace("-", "/")}</small>
                 </span>
+                <strong>{formatVND(p.amount)}</strong>
               </li>
-            ))}
-          </ul>
-        </div>
+            );
+          })}
+        </ul>
+      ) : (
+        <p className="ov-pay-none">Tháng này bạn chưa đóng lần nào.</p>
       )}
     </div>
   );

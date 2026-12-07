@@ -6,6 +6,7 @@ import Icon from "./Icon";
 import { InstallBanner, OfflineBanner } from "./InstallApp";
 import NotificationBell from "./NotificationBell";
 import Sidebar from "./Sidebar";
+import { callName } from "../utils/callName";
 import { findTitle } from "../utils/nav";
 import "../styles/dashboardShell.css";
 
@@ -48,7 +49,15 @@ export default function DashboardLayout({
           >
             <Icon name="menu" />
           </button>
-          <h1>{findTitle(pathname)}</h1>
+          {pathname === "/" ? (
+            // Tổng quan: lời chào nằm luôn trên thanh đầu trang, không tốn thêm một khối riêng
+            <div className="db-greet">
+              <h1>Xin chào, {callName(me?.fullName)}</h1>
+              <p>{room?.roomName}</p>
+            </div>
+          ) : (
+            <h1>{findTitle(pathname)}</h1>
+          )}
           <span className="db-sp" />
           <NotificationBell />
           <AccountMenu

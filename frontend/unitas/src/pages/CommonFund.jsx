@@ -7,7 +7,6 @@ import { formatVND } from "../utils/format";
 import {
   approveAdjustment,
   cancelAdjustment,
-  createAdjustment,
   getFund,
   getFundHistory,
   listAdjustments,
@@ -15,17 +14,18 @@ import {
 } from "../services/fundApi";
 import { deleteTopup, getBill, saveLivingAlert } from "../services/billApi";
 import { MoneyInput, Pill, Toast, dateTime, money, monthTitle, shortDate, thisPeriod, useNotice } from "../components/finance/kit";
+import { SepayDialog } from "../components/finance/SepayDialogs";
 import { ReasonDialog, TopupDialog } from "../components/finance/dialogs";
 import "../styles/finance.css";
 
-// Trang Quỹ chung trả lời: quỹ còn bao nhiêu, tiền đó dành cho việc gì, góp sinh hoạt ra sao, chuyển tiền vào đâu.
+// Trang Quỹ chung trả lời: quỹ còn bao nhiêu, góp sinh hoạt ra sao, chuyển tiền vào đâu.
 // Chỉ có MỘT số dư. Không bao giờ hiện số dư ngân hàng của thủ quỹ.
 
 // Ba phần của số dư (cộng lại đúng bằng số dư; tính ở billController.livingView)
 const PARTS = [
-  { key: "rentHeld", label: "Tiền nhà đang giữ", hint: "Đã thu, chờ trả chủ nhà", color: "#e3b51e" },
-  { key: "memberOwed", label: "Giữ hộ thành viên", hint: "Đóng dư, khoản trả trước chưa trả lại", color: "#5fa8d3" },
-  { key: "balance", label: "Sinh hoạt còn dùng được", hint: "Đi chợ, đồ dùng chung, sửa chữa…", color: "#5fb58a" },
+  { key: "rentHeld", label: "Tiền nhà", color: "#e3b51e" },
+  { key: "memberOwed", label: "Giữ hộ", color: "#5fa8d3" },
+  { key: "balance", label: "Sinh hoạt", color: "#5fb58a" },
 ];
 
 export default function CommonFund() {
@@ -36,7 +36,7 @@ export default function CommonFund() {
   const [error, setError] = useState("");
   const [reload, setReload] = useState(0);
   const [notice, setNotice] = useNotice();
-  const [dialog, setDialog] = useState(""); // topup | alert | adjust | bank
+  const [dialog, setDialog] = useState(""); // topup | alert | bank
   const [cancelling, setCancelling] = useState(null); // đợt góp đang hủy
   const [busyId, setBusyId] = useState("");
   const period = thisPeriod();
@@ -84,8 +84,6 @@ export default function CommonFund() {
   const total = fund.fundBalance ?? 0;
   const bd = fund.breakdown || {};
   const living = bd.balance ?? 0;
-  const positive = PARTS.map((p) => Math.max(0, bd[p.key] ?? 0));
-  const positiveSum = positive.reduce((s, v) => s + v, 0);
   const topups = (bill?.fees || []).filter((f) => f.topup);
   const memberCount = bill?.members?.length || 0;
   const paidCount = (fee) => (bill?.members || []).filter((m) => (m.perFee?.[fee.id] || 0) > 0 && m.feeStatus?.[fee.id] === "paid").length;
@@ -112,7 +110,7 @@ export default function CommonFund() {
       <Toast text={notice} />
       {error && <p className="fn-error" role="alert">{error}</p>}
 
-      {/* Đề nghị điều chỉnh số dư đang chờ cả phòng duyệt */}
+      {/* Đề nghị điều chỉnh số dư cũ còn chờ duyệt (nay không tạo mới nữa) */}
       {requests.map((r) => (
         <section className="fn-banner" key={r._id}>
           <span>
@@ -132,35 +130,28 @@ export default function CommonFund() {
         </section>
       ))}
 
-      <div className="fn-grid">
+      <div className="fn-grid fn-grid--even fn-grid--fill">
         <div className="fn-col">
-          {/* ---------- Quỹ đang có và dành cho việc gì ---------- */}
+          {/* ---------- Quỹ đang có ---------- */}
           <section className="fn-card fn-hero">
-            <span className="fn-mine-label">Quỹ đang có</span>
+            <div className="fn-hero-head">
+              <span className="fn-mine-label">Quỹ đang có</span>
+              {isTreasurer && bd.pocketTodo?.count > 0 && (
+                <Link className="fn-btn fn-btn--primary fn-btn--sm" to="/thanh-toan?mo=tra-truoc">Trả lại {formatVND(bd.pocketTodo.amount)} ›</Link>
+              )}
+            </div>
             <strong className="fn-hero-amount">{formatVND(total)}</strong>
-            <div className="fn-split" role="img" aria-label={PARTS.map((p) => `${p.label} ${formatVND(bd[p.key] ?? 0)}`).join(", ")}>
-              {positiveSum > 0 ? PARTS.map((p, i) => positive[i] > 0 && <i key={p.key} style={{ width: `${(positive[i] / positiveSum) * 100}%`, background: p.color }} />) : <i className="is-empty" />}
+            <div className="fn-split" aria-hidden="true">
+              {PARTS.map((p) => bd[p.key] > 0 && <i key={p.key} style={{ flexGrow: bd[p.key], background: p.color }} />)}
             </div>
             <ul className="fn-parts">
-              {PARTS.map((p) => {
-                const v = bd[p.key] ?? 0;
-                return (
-                  <li key={p.key} className={p.key === "balance" && v < 0 ? "is-bad" : ""}>
-                    <i style={{ background: p.color }} />
-                    <span>
-                      <strong>{p.label}</strong>
-                      <small>{p.key === "memberOwed" && bd.memberOwedCount ? `${bd.memberOwedCount} người · ` : ""}{p.hint}</small>
-                    </span>
-                    <b>{money(v)}</b>
-                  </li>
-                );
-              })}
+              {PARTS.map((p) => (
+                <li key={p.key} className={p.key === "balance" && living < 0 ? "is-bad" : ""}>
+                  <span><i style={{ background: p.color }} />{p.label}</span>
+                  <b>{money(bd[p.key] ?? 0)}</b>
+                </li>
+              ))}
             </ul>
-            {isTreasurer && (
-              <div className="fn-actions">
-                <button className="fn-btn fn-btn--ghost" type="button" onClick={() => setDialog("adjust")}>Đối soát số dư</button>
-              </div>
-            )}
           </section>
 
           {/* ---------- Quỹ sinh hoạt: góp từng đợt, dư thì dùng tiếp tháng sau ---------- */}
@@ -217,10 +208,10 @@ export default function CommonFund() {
               )
             )}
           </section>
+          <ReceiveCard treasurer={fund.treasurer} isTreasurer={isTreasurer} autoPay={bill?.autoPay} onEdit={() => setDialog("bank")} onSepay={() => setDialog("sepay")} onNotice={setNotice} />
         </div>
 
         <div className="fn-col">
-          <ReceiveCard treasurer={fund.treasurer} isTreasurer={isTreasurer} onEdit={() => setDialog("bank")} onNotice={setNotice} />
           <HistoryCard reload={reload} transactions={fund.transactions || []} />
         </div>
       </div>
@@ -235,14 +226,7 @@ export default function CommonFund() {
         />
       )}
       {dialog === "alert" && <AlertDialog current={bd.alertAt ?? 100_000} onClose={close} onDone={(v) => refresh(`Sẽ nhắc khi quỹ sinh hoạt dưới ${formatVND(v)}.`)} />}
-      {dialog === "adjust" && (
-        <AdjustDialog
-          balance={total}
-          onClose={close}
-          onMatched={() => refresh("Đối soát xong: số dư khớp sổ.")}
-          onSent={(applied) => refresh(applied ? "Đã điều chỉnh số dư." : "Đã gửi đề nghị, chờ cả phòng duyệt.")}
-        />
-      )}
+      {dialog === "sepay" && <SepayDialog onClose={() => refresh()} onNotice={setNotice} />}
       {dialog === "bank" && me && (
         <BankAccountDialog
           user={{ ...me, bank: fund.treasurer?.bank ? { ...me.bank, ...fund.treasurer.bank } : me.bank }}
@@ -269,7 +253,7 @@ export default function CommonFund() {
 }
 
 // ---------- Chuyển tiền vào quỹ: tài khoản NHẬN tiền của thủ quỹ ----------
-function ReceiveCard({ treasurer, isTreasurer, onEdit, onNotice }) {
+function ReceiveCard({ treasurer, isTreasurer, autoPay, onEdit, onSepay, onNotice }) {
   const [copied, setCopied] = useState(false);
   const bank = treasurer?.bank;
   const info = bankByBin(bank?.bin);
@@ -308,6 +292,7 @@ function ReceiveCard({ treasurer, isTreasurer, onEdit, onNotice }) {
       <p className="fn-hint">Đóng tiền nhà hay góp sinh hoạt thì vào Thanh toán để có mã QR kèm đúng số tiền. App không xem được số dư ngân hàng.</p>
       {isTreasurer && (
         <div className="fn-actions">
+          {bank?.account && <button className={`fn-btn ${autoPay ? "fn-btn--ghost" : "fn-btn--primary"}`} type="button" onClick={onSepay}>{autoPay ? "✓ Đang tự xác nhận" : "Bật tự xác nhận"}</button>}
           <button className="fn-btn fn-btn--ghost" type="button" onClick={onEdit}>{bank?.account ? "Sửa tài khoản" : "Thêm tài khoản nhận tiền"}</button>
         </div>
       )}
@@ -416,55 +401,6 @@ function AlertDialog({ current, onClose, onDone }) {
         <footer className="pf-foot">
           <button className="pf-btn pf-btn--ghost" type="button" disabled={busy} onClick={onClose}>Hủy</button>
           <button className="pf-btn" type="submit" disabled={busy}>{busy ? "Đang lưu…" : "Lưu"}</button>
-        </footer>
-      </form>
-    </Shell>
-  );
-}
-
-// ---------- Đối soát: thủ quỹ đếm tiền quỹ thật đang giữ, so với sổ ----------
-function AdjustDialog({ balance, onClose, onMatched, onSent }) {
-  const [counted, setCounted] = useState("");
-  const [reason, setReason] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const value = counted === "" ? null : Number(counted);
-  const diff = value === null ? null : value - balance;
-  const submit = async (e) => {
-    e.preventDefault();
-    if (value === null) return setError("Nhập số tiền quỹ thực tế bạn đang giữ.");
-    if (diff === 0) return onMatched();
-    if (!reason.trim()) return setError("Ghi lý do lệch để cả phòng hiểu khi duyệt.");
-    setBusy(true);
-    try {
-      const { adjustment } = await createAdjustment({
-        source: "ACCOUNT",
-        newBalance: value,
-        reason: `Đối soát: thực tế ${diff > 0 ? "dư" : "thiếu"} ${formatVND(Math.abs(diff))}. ${reason.trim()}`.slice(0, 240),
-      });
-      onSent(adjustment.status !== "PENDING");
-    } catch (err) {
-      setError(err.message);
-      setBusy(false);
-    }
-  };
-  return (
-    <Shell id="fn-adjust-title" title="Đối soát số dư" subtitle={`Theo sổ, quỹ đang có ${formatVND(balance)}. Cộng tiền mặt và tiền quỹ trong tài khoản bạn đang giữ rồi nhập vào.`} busy={busy} onClose={onClose}>
-      <form className="pf-body fn-dlg" onSubmit={submit} noValidate>
-        <label className="fn-dlg-label" htmlFor="fn-counted">Tiền quỹ thực tế</label>
-        <MoneyInput id="fn-counted" value={counted} onChange={(v) => { setCounted(v); setError(""); }} autoFocus />
-        {diff !== null && <p className={`fn-dlg-hint${diff === 0 ? " is-ok" : " is-bad"}`}>{diff === 0 ? "✓ Khớp sổ" : `Lệch ${diff > 0 ? "+" : "−"}${formatVND(Math.abs(diff))} so với sổ`}</p>}
-        {diff !== null && diff !== 0 && (
-          <>
-            <label className="fn-dlg-label" htmlFor="fn-adjust-reason">Lý do lệch</label>
-            <textarea id="fn-adjust-reason" className="fn-dlg-input" rows="2" maxLength={180} placeholder="VD: quên ghi khoản mua nước rửa chén" value={reason} onChange={(e) => setReason(e.target.value)} />
-            <p className="fn-dlg-hint">Số dư chỉ được sửa sau khi tất cả thành viên duyệt.</p>
-          </>
-        )}
-        {error && <p className="fn-dlg-error">{error}</p>}
-        <footer className="pf-foot">
-          <button className="pf-btn pf-btn--ghost" type="button" disabled={busy} onClick={onClose}>Hủy</button>
-          <button className="pf-btn" type="submit" disabled={busy}>{busy ? "Đang gửi…" : diff ? "Gửi đề nghị điều chỉnh" : "Xác nhận khớp sổ"}</button>
         </footer>
       </form>
     </Shell>

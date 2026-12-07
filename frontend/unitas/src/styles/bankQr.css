@@ -83,3 +83,10 @@
 .bq-remove:hover:not(:disabled) {
   text-decoration: underline;
 }
+
+/* Đang chờ SePay báo tiền về */
+.fn-dlg-wait { display: flex; gap: 8px; align-items: center; margin: 10px 0 0; font-size: 14px; }
+.fn-dlg-wait::before { content: ""; flex: none; width: 9px; height: 9px; border-radius: 50%; background: #5fb58a; animation: fn-pulse 1.4s infinite; }
+@keyframes fn-pulse { 50% { opacity: 0.25; } }
+@media (prefers-reduced-motion: reduce) { .fn-dlg-wait::before { animation: none; } }
+.bq-pay .pf-btn { white-space: nowrap; }

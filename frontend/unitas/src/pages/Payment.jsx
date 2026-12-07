@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link, useOutletContext } from "react-router-dom";
+import { Link, useOutletContext, useSearchParams } from "react-router-dom";
+import Icon from "../components/Icon";
 import Avatar from "../components/Avatar";
+import { Shell } from "../components/ProfileDialogs";
 import ConfirmDialog from "../components/ConfirmDialog";
 import { formatVND } from "../utils/format";
 import {
@@ -10,6 +12,7 @@ import {
   getBill,
   getBillReceipt,
   getLandlordProof,
+  getSepay,
   rejectPayment,
 } from "../services/billApi";
 import {
@@ -38,14 +41,13 @@ import {
   TopupDialog,
 } from "../components/finance/dialogs";
 import RentEditor from "../components/finance/RentEditor";
+import { UnmatchedDialog } from "../components/finance/SepayDialogs";
 import PocketList from "../components/finance/PocketList";
 import "../styles/finance.css";
 
 // Trang Thanh toán trả lời: tháng này ai phải đóng bao nhiêu, đã đóng chưa.
 // Thủ quỹ làm thêm 4 việc theo thứ tự: nhập tiền nhà -> gửi cho cả phòng -> xác nhận tiền -> trả chủ nhà.
 // Góp sinh hoạt: thủ quỹ gọi góp được ở đây hoặc ở Quỹ chung; số góp cộng vào phần cần đóng của mỗi người.
-
-const scrollTo = (id) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
 
 export default function Payment() {
   const { me, room, isTreasurer } = useOutletContext();
@@ -54,10 +56,15 @@ export default function Payment() {
   const [loadError, setLoadError] = useState("");
   const [reload, setReload] = useState(0);
   const [notice, setNotice] = useNotice();
-  const [dialog, setDialog] = useState(""); // pay | landlord | credit | split | schedule | publish | receipt | proof
+  const [dialog, setDialog] = useState(""); // pay | confirm | pockets | landlord | credit | split | schedule | publish | receipt | proof
   const [editing, setEditing] = useState(false);
+  const [scanFile, setScanFile] = useState(null); // ảnh phiếu thu vừa chọn, đưa vào khung nhập để đọc
   const [pocketCount, setPocketCount] = useState(0);
+  const [unmatched, setUnmatched] = useState(0); // tiền SePay báo về chưa rõ của ai
   const [busy, setBusy] = useState(false);
+  const [params, setParams] = useSearchParams();
+  // /thanh-toan?mo=tra-truoc: mở sẵn cửa sổ khoản trả trước (từ Tổng quan, thông báo)
+  const pocketsOpen = dialog === "pockets" || params.get("mo") === "tra-truoc";
 
   useEffect(() => {
     let active = true;
@@ -73,6 +80,17 @@ export default function Payment() {
       active = false;
     };
   }, [period, reload]);
+
+  useEffect(() => {
+    if (!isTreasurer) return undefined;
+    let active = true;
+    getSepay()
+      .then((d) => active && setUnmatched(d.unmatched.length))
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [isTreasurer, reload]);
 
   const close = useCallback(() => setDialog(""), []);
   const loadReceipt = useCallback(() => getBillReceipt(period), [period]);
@@ -117,22 +135,34 @@ export default function Payment() {
   const expected = members.reduce((s, m) => s + m.row.mustPay, 0);
   const collected = members.reduce((s, m) => s + Math.min(m.row.paid, m.row.mustPay), 0);
   const isPast = period < thisPeriod();
+  const noRent = !bill.legacy && !bill.closed && rentFees.length === 0;
+  // Chưa gửi tiền nhà: nhập / gửi tiền nhà là việc chính nên đưa lên đầu
+  const rentFirst = !bill.legacy && !bill.closed && (isTreasurer || noRent);
+  // Chưa có gì phải đóng thì không hiện thẻ "Phần của bạn"
+  const showMine = !(noRent && mine && mine.mustPay === 0 && mine.paid === 0 && mine.pending === 0);
+  const edit = (file = null) => {
+    setScanFile(file);
+    setEditing(true);
+  };
   const canCallTopup = isTreasurer && !bill.legacy && !isPast && members.length > 0;
 
   const status = landlord
-    ? { tone: "ok", text: "Đã trả chủ nhà" }
+    ? null // đã hiện trong thẻ Tiền nhà
     : bill.closed
       ? { tone: days !== null && days < 0 && expected > collected ? "due" : "wait", text: `Đã gửi · hạn ${shortDate(bill.dueDate)}` }
       : { tone: "muted", text: "Chưa gửi tiền nhà" };
 
+  const closePockets = () => {
+    setDialog("");
+    if (params.has("mo")) setParams({}, { replace: true });
+  };
+
   // Việc của thủ quỹ (theo thứ tự)
   const todo = [];
   if (isTreasurer && !bill.legacy) {
-    if (!bill.closed && !bill.rentTotal) todo.push({ id: "fn-rent", text: "Nhập tiền nhà tháng này", act: () => setEditing(true) });
-    else if (!bill.closed && blank.length) todo.push({ id: "fn-rent", text: `Nhập ${blank.join(", ").toLowerCase()}`, act: () => setEditing(true) });
-    else if (!bill.closed) todo.push({ id: "fn-rent", text: "Gửi tiền nhà cho cả phòng", act: () => setDialog("publish") });
-    if (pendingPayments.length) todo.push({ id: "fn-room", text: `Xác nhận ${pendingPayments.length} lần báo đóng` });
-    if (pocketCount) todo.push({ id: "fn-pockets", text: `Duyệt ${pocketCount} khoản trả trước` });
+    if (pendingPayments.length) todo.push({ id: "fn-room", text: `Xác nhận ${pendingPayments.length} báo đóng`, act: () => setDialog("confirm") });
+    if (unmatched) todo.push({ id: "fn-unmatched", text: `${unmatched} tiền vào chưa rõ`, act: () => setDialog("unmatched") });
+    if (pocketCount) todo.push({ id: "fn-pockets", text: `Xử lý ${pocketCount} trả trước`, act: () => setDialog("pockets") });
     if (bill.closed && bill.rentTotal > 0 && !landlord && rentPaid === rentOwers.length) {
       todo.push({ id: "fn-landlord", text: "Đã thu đủ, trả chủ nhà", act: () => setDialog("landlord") });
     }
@@ -162,12 +192,228 @@ export default function Payment() {
     }
   };
 
+  const roomCard = (
+    <RoomCard
+      bill={bill}
+      members={members}
+      meId={String(me?._id || "")}
+      isTreasurer={isTreasurer}
+      expected={expected}
+      collected={collected}
+      onConfirm={() => setDialog("confirm")}
+    />
+  );
+  const myCard = <MyCard bill={bill} mine={mine} days={days} onPay={() => setDialog("pay")} />;
+  // Góp sinh hoạt + hạn đóng, cách chia. Chưa có tiền nhà thì thành thẻ riêng ở cột bên cạnh.
+  const rentExtras = (
+    <>
+      {(topups.length > 0 || canCallTopup) && (
+        <div className="fn-sub">
+          <div className="fn-sub-head">
+            <span className="fn-label">Góp sinh hoạt tháng này</span>
+            {canCallTopup && (
+              <button className="fn-btn fn-btn--ghost fn-btn--sm" type="button" onClick={() => setDialog("topup")}>+ Gọi góp</button>
+            )}
+          </div>
+          {topups.length > 0 ? (
+            <ul className="fn-lines">
+              {topups.map((t) => (
+                <li key={t.id}>
+                  <span>{t.name}<small> · {shortDate(t.addedAt)}{t.note ? ` · ${t.note}` : ""}</small></span>
+                  <span>{formatVND(t.unitAmount)}/người</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="fn-hint">Chưa gọi góp. Quỹ sinh hoạt còn {formatVND(Math.max(0, living?.balance || 0))}.</p>
+          )}
+        </div>
+      )}
+
+      {isTreasurer && !bill.legacy && (
+        <ul className="fn-settings">
+          <li>
+            <span>Hạn đóng</span>
+            <strong>{bill.dueDate ? shortDate(bill.dueDate) : "Chưa đặt"}{bill.reminders?.length ? ` · nhắc ${bill.reminders.length} lần` : ""}</strong>
+            <button className="fn-link" type="button" onClick={() => setDialog("schedule")}>Đổi</button>
+          </li>
+          {bill.sharedTotal > 0 && (
+            <li>
+              <span>Cách chia</span>
+              <strong>{bill.splitMode === "manual" ? "Nhập tay" : "Chia đều"}</strong>
+              <button className="fn-link" type="button" onClick={() => setDialog("split")}>Đổi</button>
+            </li>
+          )}
+          {!landlord && bill.sharedTotal > 0 && (credit > 0 || (living?.balance || 0) > 0) && (
+            <li>
+              <span>Trừ quỹ dư</span>
+              <strong>{credit ? formatVND(credit) : "Không"}</strong>
+              <button className="fn-link" type="button" onClick={() => setDialog("credit")}>Đổi</button>
+            </li>
+          )}
+        </ul>
+      )}
+    </>
+  );
+  const rentCard = (
+      <section className={`fn-card${noRent && !editing ? " is-blank" : ""}`} id="fn-rent">
+        <header className="fn-card-head">
+          <div>
+            <h3>Tiền nhà {monthTitle(period).toLowerCase()}</h3>
+            <p>{bill.closed ? `Đã gửi cho cả phòng ${shortDate(bill.closedAt)}` : isTreasurer ? "Nhập xong thì gửi cho cả phòng" : noRent ? "Thủ quỹ chưa nhập" : "Thủ quỹ đang chuẩn bị, số tiền có thể còn đổi"}</p>
+          </div>
+          {bill.rentTotal > 0 && <strong className="fn-card-total">{formatVND(bill.rentTotal)}</strong>}
+        </header>
+
+        {isTreasurer && !bill.legacy && !bill.closed && (
+          <ol className="fn-steps" aria-label="Các bước thu tiền nhà">
+            {["Nhập tiền", "Gửi cả phòng", "Thu tiền"].map((label, i) => {
+              const now = bill.rentTotal > 0 && !blank.length ? 1 : 0;
+              return <li key={label} className={i < now ? "is-done" : i === now ? "is-now" : ""} aria-current={i === now ? "step" : undefined}><i>{i < now ? "✓" : i + 1}</i>{label}</li>;
+            })}
+          </ol>
+        )}
+
+        {editing ? (
+          <RentEditor
+            bill={bill}
+            memberCount={members.length}
+            initialFile={scanFile}
+            onCancel={() => setEditing(false)}
+            onSaved={(data) => {
+              setEditing(false);
+              done(data, bill.closed ? "Đã điều chỉnh tiền nhà và báo cả phòng." : "Đã lưu tiền nhà.");
+            }}
+          />
+        ) : (
+          <>
+            {rentFees.length === 0 ? (
+              <div className="fn-blank">
+                <span className="fn-blank-icon"><Icon name={isTreasurer ? "receipt" : "clock"} /></span>
+                <strong>Chưa có tiền nhà {monthTitle(period).toLowerCase()}</strong>
+                <p>{isTreasurer ? "Chụp phiếu thu hoặc tin nhắn của chủ nhà, app tự điền số tiền cho bạn." : "Thủ quỹ nhập xong, bạn sẽ nhận thông báo số tiền cần đóng."}</p>
+                {isTreasurer && !bill.legacy && (
+                  <div className="fn-blank-actions">
+                    <label className="fn-btn fn-btn--primary">
+                      Quét phiếu thu
+                      <input type="file" accept="image/*" hidden onChange={(e) => e.target.files?.[0] && edit(e.target.files[0])} />
+                    </label>
+                    <button className="fn-btn fn-btn--ghost" type="button" onClick={() => edit()}>Nhập tay</button>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <ul className="fn-lines">
+                {rentFees.map((f) => (
+                  <li key={f.id}>
+                    <span>
+                      {f.name}
+                      {f.perPerson && <small> · mỗi người</small>}
+                    </span>
+                    {f.variable && !f.unitAmount ? (
+                      <em className="fn-missing">chưa nhập</em>
+                    ) : (
+                      <span>{f.perPerson ? `${formatVND(f.unitAmount)}/người` : formatVND(f.amount)}</span>
+                    )}
+                  </li>
+                ))}
+                {credit > 0 && (
+                  <li className="is-good">
+                    <span>Trừ từ quỹ dư</span>
+                    <span>−{formatVND(credit)}</span>
+                  </li>
+                )}
+                {members.length > 0 && bill.splitMode !== "manual" && (
+                  <li className="is-total">
+                    <span>Mỗi người khoảng</span>
+                    <span>{formatVND(Math.round((bill.rentTotal - credit) / Math.max(1, rentOwers.length || members.length)))}</span>
+                  </li>
+                )}
+              </ul>
+            )}
+
+            {!noRent && rentExtras}
+
+            <div className="fn-actions">
+              {bill.hasReceipt && <button className="fn-btn fn-btn--ghost" type="button" onClick={() => setDialog("receipt")}>Xem phiếu thu</button>}
+              {isTreasurer && !bill.legacy && rentFees.length > 0 && (
+                <button className={`fn-btn ${!bill.closed && blank.length ? "fn-btn--primary" : "fn-btn--ghost"}`} type="button" onClick={() => edit()}>
+                  {bill.closed ? "Điều chỉnh" : blank.length ? `Nhập ${blank.join(", ").toLowerCase()}` : "Sửa"}
+                </button>
+              )}
+              {isTreasurer && !bill.closed && !bill.legacy && bill.rentTotal > 0 && !blank.length && (
+                <button className="fn-btn fn-btn--primary" type="button" onClick={() => setDialog("publish")}>Gửi cho cả phòng</button>
+              )}
+            </div>
+          </>
+        )}
+
+        {/* Trả chủ nhà: nằm ngay trong thẻ tiền nhà */}
+        {!editing && bill.closed && bill.rentTotal > 0 && (landlord || isTreasurer) && (
+          <div className={`fn-landlord${landlord ? " is-done" : ""}`} id="fn-landlord">
+            <div>
+              <strong>{landlord ? `✓ Đã trả ${formatVND(landlord.amount)}` : "Chưa trả chủ nhà"}</strong>
+              <small>
+                {landlord
+                  ? `${shortDate(landlord.paidAt)} · ${landlord.byName}${landlord.source === "MEMBER" ? " · ứng tiền túi" : ""}`
+                  : `Đã thu ${rentPaid}/${rentOwers.length} người`}
+              </small>
+            </div>
+            {landlord
+              ? landlord.hasProof && <button className="fn-btn fn-btn--ghost fn-btn--sm" type="button" onClick={() => setDialog("proof")}>Xem chi tiết</button>
+              : <button className={`fn-btn fn-btn--sm ${rentPaid === rentOwers.length ? "fn-btn--primary" : "fn-btn--ghost"}`} type="button" onClick={() => setDialog("landlord")}>Trả chủ nhà</button>}
+          </div>
+        )}
+
+        {bill.changes?.length > 0 && (
+          <details className="fn-more">
+            <summary>Lịch sử điều chỉnh · {bill.changes.length} lần</summary>
+            <ul className="fn-list">
+              {bill.changes.map((c, i) => (
+                <li key={i} className="fn-item">
+                  <div className="fn-item-main">
+                    <strong>{c.summary}</strong>
+                    <small>{c.byName} · {dateTime(c.at)} · {c.reason}</small>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
+      </section>
+  );
+  const extraCards = (
+    <>
+      <PocketList
+        isTreasurer={isTreasurer}
+        open={pocketsOpen}
+        onOpen={() => setDialog("pockets")}
+        onClose={closePockets}
+        reload={reload}
+        onNotice={setNotice}
+        onCount={setPocketCount}
+        onChanged={() => setReload((n) => n + 1)}
+      />
+
+      {!isTreasurer && !isPast && (
+        <p className="fn-foot-note">
+          Tự trả tiền túi cho việc chung? Ghi ở <Link to="/giao-dich">Giao dịch</Link> để quỹ trả lại.
+        </p>
+      )}
+    </>
+  );
+
   return (
     <div className="fn-page">
       <Toast text={notice} />
 
       <MonthBar period={period} onChange={setPeriod}>
-        <Pill tone={status.tone}>{status.text}</Pill>
+        {status && <Pill tone={status.tone}>{status.text}</Pill>}
+        {todo.map((t) => (
+          <button key={t.text} type="button" className="fn-todo" onClick={t.act}>
+            {t.text} <span aria-hidden="true">›</span>
+          </button>
+        ))}
       </MonthBar>
 
       {(bill.legacy || bill.oldFeesMissing?.length > 0) && (
@@ -182,216 +428,29 @@ export default function Payment() {
         </section>
       )}
 
-      {isTreasurer && !bill.legacy && (
-        <section className={`fn-todo${todo.length ? "" : " is-clear"}`} aria-label="Việc cần làm của thủ quỹ">
-          <strong>{todo.length ? "Việc cần làm" : "✓ Không còn việc gì tháng này"}</strong>
-          {todo.length > 0 && (
-            <ol>
-              {todo.map((t) => (
-                <li key={t.text}>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      t.act?.();
-                      scrollTo(t.id);
-                    }}
-                  >
-                    {t.text}
-                  </button>
-                </li>
-              ))}
-            </ol>
-          )}
-        </section>
-      )}
-
-      <div className="fn-grid">
-        <div className="fn-col">
-          {/* ---------- Phần của bạn ---------- */}
-          <MyCard bill={bill} mine={mine} days={days} onPay={() => setDialog("pay")} />
-
-          {/* ---------- Cả phòng ---------- */}
-          <RoomCard
-            bill={bill}
-            members={members}
-            meId={String(me?._id || "")}
-            isTreasurer={isTreasurer}
-            expected={expected}
-            collected={collected}
-            onUpdated={setBill}
-            onNotice={setNotice}
-          />
-        </div>
-
-        <div className="fn-col">
-          {/* ---------- Tiền nhà tháng này ---------- */}
-          <section className="fn-card" id="fn-rent">
-            <header className="fn-card-head">
-              <div>
-                <h3>Tiền nhà {monthTitle(period).toLowerCase()}</h3>
-                <p>{bill.closed ? `Đã gửi cho cả phòng ${shortDate(bill.closedAt)}` : isTreasurer ? "Nhập xong thì gửi cho cả phòng" : "Thủ quỹ đang chuẩn bị, số tiền có thể còn đổi"}</p>
-              </div>
-              <strong className="fn-card-total">{formatVND(bill.rentTotal)}</strong>
-            </header>
-
-            {editing ? (
-              <RentEditor
-                bill={bill}
-                memberCount={members.length}
-                onCancel={() => setEditing(false)}
-                onSaved={(data) => {
-                  setEditing(false);
-                  done(data, bill.closed ? "Đã điều chỉnh tiền nhà và báo cả phòng." : "Đã lưu tiền nhà.");
-                }}
-              />
-            ) : (
-              <>
-                {rentFees.length === 0 ? (
-                  <p className="fn-muted">{isTreasurer ? "Chưa có khoản nào." : "Thủ quỹ chưa nhập tiền nhà tháng này."}</p>
-                ) : (
-                  <ul className="fn-lines">
-                    {rentFees.map((f) => (
-                      <li key={f.id}>
-                        <span>
-                          {f.name}
-                          {f.perPerson && <small> · mỗi người</small>}
-                        </span>
-                        {f.variable && !f.unitAmount ? (
-                          <em className="fn-missing">chưa nhập</em>
-                        ) : (
-                          <span>{f.perPerson ? `${formatVND(f.unitAmount)}/người` : formatVND(f.amount)}</span>
-                        )}
-                      </li>
-                    ))}
-                    {credit > 0 && (
-                      <li className="is-good">
-                        <span>Trừ từ quỹ dư</span>
-                        <span>−{formatVND(credit)}</span>
-                      </li>
-                    )}
-                    {members.length > 0 && bill.splitMode !== "manual" && (
-                      <li className="is-total">
-                        <span>Mỗi người khoảng</span>
-                        <span>{formatVND(Math.round((bill.rentTotal - credit) / Math.max(1, rentOwers.length || members.length)))}</span>
-                      </li>
-                    )}
-                  </ul>
-                )}
-
-                {(topups.length > 0 || canCallTopup) && (
-                  <div className="fn-sub">
-                    <div className="fn-sub-head">
-                      <span className="fn-label">Góp sinh hoạt tháng này</span>
-                      {canCallTopup && (
-                        <button className="fn-btn fn-btn--ghost fn-btn--sm" type="button" onClick={() => setDialog("topup")}>+ Gọi góp</button>
-                      )}
-                    </div>
-                    {topups.length > 0 ? (
-                      <ul className="fn-lines">
-                        {topups.map((t) => (
-                          <li key={t.id}>
-                            <span>{t.name}<small> · {shortDate(t.addedAt)}{t.note ? ` · ${t.note}` : ""}</small></span>
-                            <span>{formatVND(t.unitAmount)}/người</span>
-                          </li>
-                        ))}
-                      </ul>
-                    ) : (
-                      <p className="fn-hint">Chưa gọi góp. Quỹ sinh hoạt còn {formatVND(Math.max(0, living?.balance || 0))}.</p>
-                    )}
-                  </div>
-                )}
-
-                {isTreasurer && !bill.legacy && (
-                  <ul className="fn-settings">
-                    <li>
-                      <span>Hạn đóng</span>
-                      <strong>{bill.dueDate ? shortDate(bill.dueDate) : "Chưa đặt"}{bill.reminders?.length ? ` · nhắc ${bill.reminders.length} lần` : ""}</strong>
-                      <button className="fn-link" type="button" onClick={() => setDialog("schedule")}>Đổi</button>
-                    </li>
-                    {bill.sharedTotal > 0 && (
-                      <li>
-                        <span>Cách chia</span>
-                        <strong>{bill.splitMode === "manual" ? "Nhập tay" : "Chia đều"}</strong>
-                        <button className="fn-link" type="button" onClick={() => setDialog("split")}>Đổi</button>
-                      </li>
-                    )}
-                    {!landlord && bill.sharedTotal > 0 && (credit > 0 || (living?.balance || 0) > 0) && (
-                      <li>
-                        <span>Trừ quỹ dư</span>
-                        <strong>{credit ? formatVND(credit) : "Không"}</strong>
-                        <button className="fn-link" type="button" onClick={() => setDialog("credit")}>Đổi</button>
-                      </li>
-                    )}
-                  </ul>
-                )}
-
-                <div className="fn-actions">
-                  {bill.hasReceipt && <button className="fn-btn fn-btn--ghost" type="button" onClick={() => setDialog("receipt")}>Xem phiếu thu</button>}
-                  {isTreasurer && !bill.legacy && (
-                    <button className="fn-btn fn-btn--ghost" type="button" onClick={() => setEditing(true)}>
-                      {bill.closed ? "Điều chỉnh" : rentFees.length ? "Sửa / quét phiếu thu" : "Nhập tiền nhà"}
-                    </button>
-                  )}
-                  {isTreasurer && !bill.closed && !bill.legacy && (
-                    <button className="fn-btn fn-btn--primary" type="button" disabled={!bill.rentTotal || blank.length > 0} onClick={() => setDialog("publish")}>
-                      Gửi cho cả phòng
-                    </button>
-                  )}
-                </div>
-                {isTreasurer && !bill.closed && blank.length > 0 && <p className="fn-hint">Nhập {blank.join(", ").toLowerCase()} trước khi gửi.</p>}
-              </>
-            )}
-
-            {bill.changes?.length > 0 && (
-              <details className="fn-more">
-                <summary>Lịch sử điều chỉnh · {bill.changes.length} lần</summary>
-                <ul className="fn-list">
-                  {bill.changes.map((c, i) => (
-                    <li key={i} className="fn-item">
-                      <div className="fn-item-main">
-                        <strong>{c.summary}</strong>
-                        <small>{c.byName} · {dateTime(c.at)} · {c.reason}</small>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              </details>
-            )}
-          </section>
-
-          {/* ---------- Trả chủ nhà ---------- */}
-          {bill.closed && bill.rentTotal > 0 && (
-            <section className={`fn-card fn-landlord${landlord ? " is-done" : ""}`} id="fn-landlord">
-              <header className="fn-card-head">
-                <div>
-                  <h3>Trả chủ nhà</h3>
-                  <p>
-                    {landlord
-                      ? `${shortDate(landlord.paidAt)} · ${landlord.byName} · ${landlord.source === "MEMBER" ? "thủ quỹ ứng tiền túi" : "trả từ quỹ"}`
-                      : `Đã thu tiền nhà ${rentPaid}/${rentOwers.length} người${living?.rentHeld ? ` · quỹ đang giữ ${formatVND(living.rentHeld)}` : ""}`}
-                  </p>
-                </div>
-                {landlord ? <Pill tone="ok">Đã trả {formatVND(landlord.amount)}</Pill> : <Pill tone="wait">Chưa trả</Pill>}
-              </header>
-              <div className="fn-actions">
-                {landlord?.hasProof && <button className="fn-btn fn-btn--ghost" type="button" onClick={() => setDialog("proof")}>Xem hóa đơn</button>}
-                {!landlord && isTreasurer && (
-                  <button className={`fn-btn ${rentPaid === rentOwers.length ? "fn-btn--primary" : "fn-btn--ghost"}`} type="button" onClick={() => setDialog("landlord")}>
-                    Ghi đã trả chủ nhà
-                  </button>
-                )}
-              </div>
-            </section>
-          )}
-
-          <PocketList isTreasurer={isTreasurer} reload={reload} onNotice={setNotice} onCount={setPocketCount} />
-
-          {!isTreasurer && !isPast && (
-            <p className="fn-foot-note">
-              Tự trả tiền túi cho việc chung? Ghi ở <Link to="/giao-dich">Giao dịch</Link> để quỹ trả lại.
-            </p>
-          )}
-        </div>
+      <div className="fn-grid fn-grid--even">
+        {rentFirst ? (
+          <>
+            <div className="fn-col">{rentCard}</div>
+            <div className="fn-col">
+              {showMine && myCard}
+              {roomCard}
+              {noRent && (isTreasurer || topups.length > 0) && <section className="fn-card">{rentExtras}</section>}
+              {extraCards}
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="fn-col">
+              {showMine && myCard}
+              {roomCard}
+            </div>
+            <div className="fn-col">
+              {rentCard}
+              {extraCards}
+            </div>
+          </>
+        )}
       </div>
 
       {/* ---------- Hộp thoại ---------- */}
@@ -400,12 +459,18 @@ export default function Payment() {
           period={period}
           remaining={mine.remaining}
           bank={bill.treasurerBank}
-          transferCode={`UNITAS ${room?.inviteCode || ""} ${period} ${me?.username || ""}`.replace(/\s+/g, " ").trim()}
+          autoPay={bill.autoPay && !isTreasurer}
+          transferCode={bill.autoPay ? `${bill.payCode} ${me?.username || ""}`.trim() : `UNITAS ${room?.inviteCode || ""} ${period} ${me?.username || ""}`.replace(/\s+/g, " ").trim()}
+          onPaid={(data, v) => done(data, `Quỹ đã nhận ${formatVND(v)} của bạn.`)}
           isTreasurer={isTreasurer}
           onClose={close}
           onDone={(data, v) => done(data, isTreasurer ? `Đã ghi ${formatVND(v)} vào quỹ.` : `Đã báo đóng ${formatVND(v)}. Chờ thủ quỹ xác nhận.`)}
         />
       )}
+      {isTreasurer && (dialog === "unmatched" || params.get("mo") === "chua-ro") && (
+        <UnmatchedDialog onClose={closePockets} onNotice={setNotice} onChanged={() => setReload((n) => n + 1)} />
+      )}
+      {dialog === "confirm" && <ConfirmPayments bill={bill} payments={pendingPayments} onUpdated={setBill} onNotice={setNotice} onClose={close} />}
       {dialog === "topup" && (
         <TopupDialog
           period={period}
@@ -425,7 +490,7 @@ export default function Payment() {
         </ConfirmDialog>
       )}
       {dialog === "landlord" && (
-        <LandlordDialog period={period} amountDue={bill.rentTotal} onClose={close} onDone={(data) => done(data, "Đã ghi trả chủ nhà. Cả phòng xem được hóa đơn.")} />
+        <LandlordDialog period={period} amountDue={bill.rentTotal} fund={living?.fund ?? 0} onClose={close} onDone={(data) => done(data, "Đã ghi trả chủ nhà. Cả phòng xem được hóa đơn.")} />
       )}
       {dialog === "credit" && (
         <FundCreditDialog
@@ -481,7 +546,7 @@ function MonthBar({ period, onChange, children }) {
       {period !== thisPeriod() && (
         <button className="fn-link" type="button" onClick={() => onChange(thisPeriod())}>Về tháng này</button>
       )}
-      <span className="fn-head-end">{children}</span>
+      <div className="fn-head-end">{children}</div>
     </header>
   );
 }
@@ -561,40 +626,19 @@ function MyCard({ bill, mine, days, onPay }) {
   );
 }
 
-// ---------- Cả phòng: ai đã đóng; thủ quỹ xác nhận tiền ngay tại dòng của từng người ----------
-function RoomCard({ bill, members, meId, isTreasurer, expected, collected, onUpdated, onNotice }) {
-  const [actual, setActual] = useState({}); // paymentId -> số tiền thật nhận được
-  const [busyId, setBusyId] = useState("");
-  const [error, setError] = useState("");
-  const [rejecting, setRejecting] = useState(null);
+// ---------- Cả phòng: ai đã đóng; ai báo đóng thì thủ quỹ thấy nút Xác nhận ----------
+function RoomCard({ bill, members, meId, isTreasurer, expected, collected, onConfirm }) {
   const pct = expected ? Math.round((collected / expected) * 100) : 0;
   const owing = members.filter((m) => m.row.mustPay > 0);
   const doneCount = owing.filter((m) => m.row.remaining === 0 && m.row.pending === 0).length;
   const confirmed = bill.payments.filter((p) => p.status === "CONFIRMED");
-
-  const confirm = async (p) => {
-    const raw = actual[p._id];
-    const value = raw === undefined || raw === "" ? p.amount : Number(raw);
-    if (!value) return setError("Nhập số tiền thật đã nhận.");
-    setBusyId(p._id);
-    setError("");
-    try {
-      const { bill: data } = await confirmPayment(bill.period, p._id, "ACCOUNT", value);
-      onUpdated(data);
-      onNotice(`Đã nhận ${formatVND(value)} từ ${p.user.fullName}, tiền đã vào quỹ.`);
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setBusyId("");
-    }
-  };
 
   return (
     <section className="fn-card" id="fn-room">
       <header className="fn-card-head">
         <div>
           <h3>Cả phòng</h3>
-          <p>{owing.length ? `${doneCount}/${owing.length} người đã đóng đủ · đã thu ${formatVND(collected)}/${formatVND(expected)}` : bill.closed ? "Không ai phải đóng thêm" : "Chưa gửi tiền nhà"}</p>
+          <p>{owing.length ? `${doneCount}/${owing.length} người đã đóng đủ · đã thu ${formatVND(collected)}/${formatVND(expected)}` : bill.closed ? "Không ai phải đóng thêm" : `${members.length} người`}</p>
         </div>
       </header>
       {expected > 0 && (
@@ -602,18 +646,18 @@ function RoomCard({ bill, members, meId, isTreasurer, expected, collected, onUpd
           <i style={{ width: `${pct}%` }} />
         </div>
       )}
-      {error && <p className="fn-error" role="alert">{error}</p>}
       <ul className="fn-list">
         {members.map((m) => {
           const st = memberState(m.row, bill.closed);
-          const waiting = isTreasurer ? bill.payments.filter((p) => p.status === "PENDING" && String(p.user._id) === m.id) : [];
+          const empty = !bill.closed && !bill.legacy && !m.row.mustPay && !m.row.previewMustPay && !m.row.creditNext;
+          const waiting = isTreasurer ? bill.payments.filter((p) => p.status === "PENDING" && String(p.user._id) === m.id).length : 0;
           return (
             <li key={m.id} className="fn-person">
               <div className="fn-person-row">
                 <Avatar user={{ fullName: m.name, avatar: m.row.avatar }} size={36} />
                 <div className="fn-item-main">
                   <strong>{m.id === meId ? `${m.name} (bạn)` : m.name}</strong>
-                  <small>
+                  {!empty && <small>
                     {m.row.mustPay > 0
                       ? `Đã đóng ${formatVND(m.row.paid)} / ${formatVND(m.row.mustPay)}${m.row.remaining > 0 ? ` · còn ${formatVND(m.row.remaining)}` : ""}`
                       : !bill.closed && m.row.previewMustPay > 0
@@ -621,20 +665,14 @@ function RoomCard({ bill, members, meId, isTreasurer, expected, collected, onUpd
                         : m.row.creditNext > 0
                           ? `Dư ${formatVND(m.row.creditNext)} sang tháng sau`
                           : "—"}
-                  </small>
+                  </small>}
                 </div>
-                <Pill tone={st.tone}>{st.label}</Pill>
+                {waiting > 0 ? (
+                  <button className="fn-btn fn-btn--primary fn-btn--sm" type="button" onClick={onConfirm}>Xác nhận</button>
+                ) : (
+                  <Pill tone={empty ? "muted" : st.tone}>{empty ? "Chờ tiền nhà" : st.label}</Pill>
+                )}
               </div>
-              {waiting.map((p) => (
-                <div key={p._id} className="fn-confirm">
-                  <span className="fn-confirm-text">Báo đóng {formatVND(p.amount)} · {dateTime(p.createdAt)}{p.note ? ` · ${p.note}` : ""}</span>
-                  <MoneyInput id={`fn-actual-${p._id}`} label={`Số tiền thật nhận từ ${m.name}`} value={actual[p._id] ?? String(p.amount)} onChange={(v) => setActual((a) => ({ ...a, [p._id]: v }))} />
-                  <span className="fn-confirm-actions">
-                    <button className="fn-btn fn-btn--ghost fn-btn--sm" type="button" disabled={busyId === p._id} onClick={() => setRejecting(p)}>Chưa nhận</button>
-                    <button className="fn-btn fn-btn--primary fn-btn--sm" type="button" disabled={busyId === p._id} onClick={() => confirm(p)}>Đã nhận</button>
-                  </span>
-                </div>
-              ))}
             </li>
           );
         })}
@@ -656,8 +694,36 @@ function RoomCard({ bill, members, meId, isTreasurer, expected, collected, onUpd
           </ul>
         </details>
       )}
+    </section>
+  );
+}
 
-      {rejecting && (
+// ---------- Cửa sổ xác nhận tiền thành viên báo đã đóng ----------
+function ConfirmPayments({ bill, payments, onUpdated, onNotice, onClose }) {
+  const [actual, setActual] = useState({}); // paymentId -> số tiền thật nhận được
+  const [busyId, setBusyId] = useState("");
+  const [error, setError] = useState("");
+  const [rejecting, setRejecting] = useState(null);
+
+  const confirm = async (p) => {
+    const raw = actual[p._id];
+    const value = raw === undefined || raw === "" ? p.amount : Number(raw);
+    if (!value) return setError("Nhập số tiền thật đã nhận.");
+    setBusyId(p._id);
+    setError("");
+    try {
+      const { bill: data } = await confirmPayment(bill.period, p._id, "ACCOUNT", value);
+      onUpdated(data);
+      onNotice(`Đã nhận ${formatVND(value)} từ ${p.user.fullName}, tiền đã vào quỹ.`);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusyId("");
+    }
+  };
+
+  if (rejecting) {
+    return (
         <ReasonDialog
           title="Chưa nhận được tiền"
           subtitle={`${rejecting.user.fullName} báo đóng ${formatVND(rejecting.amount)}`}
@@ -674,7 +740,29 @@ function RoomCard({ bill, members, meId, isTreasurer, expected, collected, onUpd
             onNotice(`Đã báo ${p.user.fullName} là chưa nhận được tiền.`);
           }}
         />
-      )}
-    </section>
+    );
+  }
+  return (
+    <Shell id="fn-confirm-title" title="Xác nhận tiền đóng" subtitle="Sửa số tiền nếu nhận thật khác số đã báo." busy={Boolean(busyId)} onClose={onClose}>
+      <div className="pf-body fn-pop">
+        {error && <p className="fn-error" role="alert">{error}</p>}
+        {payments.length === 0 && <p className="fn-muted">✓ Đã xác nhận hết.</p>}
+        <ul className="fn-list">
+          {payments.map((p) => (
+            <li key={p._id} className="fn-item">
+              <div className="fn-item-main">
+                <strong>{p.user.fullName}</strong>
+                <small>Báo đóng {formatVND(p.amount)} · {dateTime(p.createdAt)}{p.note ? ` · ${p.note}` : ""}</small>
+              </div>
+              <MoneyInput id={`fn-actual-${p._id}`} label={`Số tiền thật nhận từ ${p.user.fullName}`} value={actual[p._id] ?? String(p.amount)} onChange={(v) => setActual((a) => ({ ...a, [p._id]: v }))} />
+              <div className="fn-item-actions">
+                <button className="fn-btn fn-btn--ghost fn-btn--sm" type="button" disabled={busyId === p._id} onClick={() => setRejecting(p)}>Chưa nhận</button>
+                <button className="fn-btn fn-btn--primary fn-btn--sm" type="button" disabled={busyId === p._id} onClick={() => confirm(p)}>Đã nhận</button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </Shell>
   );
 }

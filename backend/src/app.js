@@ -5,6 +5,7 @@ import authRoutes from "./routes/authRoutes.js";
 import roomRoutes from "./modules/room/roomRoutes.js";
 import { protect } from "./middleware/auth.js";
 import financeRoutes from "./modules/finance/financeRoutes.js";
+import { webhook as sepayWebhook } from "./modules/finance/sepay.js";
 import dutyRoutes from "./modules/duty/dutyRoutes.js";
 import notificationRoutes from "./modules/notification/notificationRoutes.js";
 import { rateLimit, securityHeaders } from "./middleware/security.js";
@@ -49,6 +50,7 @@ app.use("/api/finance/speech/parse", rateLimit({ windowMs: 10 * MIN, max: 60, me
 app.use("/api", rateLimit({ windowMs: MIN, max: 300, message: "Bạn thao tác quá nhanh." }));
 
 app.use("/api/auth", authRoutes);
+app.post("/api/sepay/webhook/:roomId", sepayWebhook); // SePay gọi, xác thực bằng khóa riêng của phòng
 app.use("/api/rooms", protect, roomRoutes);
 app.use("/api/finance", protect, financeRoutes);
 app.use("/api/duties", protect, dutyRoutes);
