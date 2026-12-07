@@ -595,6 +595,7 @@ export async function monthSpent(roomId) {
     {
       $match: {
         deletedAt: null,
+        approval: { $ne: "REJECTED" }, // khoản trả trước bị từ chối không tính là đã chi
         room: new mongoose.Types.ObjectId(String(roomId)),
         date: { $gte: start, $lt: end },
       },

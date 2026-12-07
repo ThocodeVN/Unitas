@@ -957,6 +957,18 @@
 }
 
 /* ---------- Hộp thoại đổi ảnh đại diện ---------- */
+/* Hộp xác nhận theo màu sáng / tối của app */
+.db-dialog--confirm {
+  border-color: var(--db-line, #2f2f2f);
+  background: var(--db-card, #1a1a1a);
+  color: var(--db-ink, #fff);
+}
+.db-dialog--confirm .db-dialog-body {
+  color: var(--db-muted, #b5b5b5);
+}
+.db-dialog--confirm .db-dialog-body strong {
+  color: var(--db-ink, #fff);
+}
 .db-dialog--wide {
   max-width: 460px;
 }
@@ -1087,11 +1099,23 @@
   padding-left: 18px;
 }
 
-.db-settle-actions {
+.db-settle-check {
   display: flex;
-  flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
-  margin-top: 6px;
+  margin-top: 8px;
+  cursor: pointer;
+}
+
+.db-settle-check input {
+  width: 18px;
+  height: 18px;
+  accent-color: #f5b800;
+}
+
+.db-settle-error {
+  margin: 12px 0 0;
+  color: #d94c40;
 }
 
 .db-settle-reason {

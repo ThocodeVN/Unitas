@@ -25,7 +25,7 @@ export default function ConfirmDialog({
       }}
     >
       <div
-        className="db-dialog"
+        className="db-dialog db-dialog--confirm"
         role="dialog"
         aria-modal="true"
         aria-labelledby="dlg-title"
