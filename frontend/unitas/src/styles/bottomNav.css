@@ -11,7 +11,14 @@
 
 @media (max-width: 900px) {
   .db-app {
-    --db-tabbar-h: calc(60px + env(safe-area-inset-bottom));
+    --db-tabbar-full: calc(60px + env(safe-area-inset-bottom));
+    --db-tabbar-h: var(--db-tabbar-full);
+  }
+
+  /* Đang lướt giữa trang: thanh trượt xuống, nút nổi hạ theo.
+     (chiều cao thanh và khoảng chừa cuối trang dùng --db-tabbar-full để trang không bị giật) */
+  .db-app:has(.db-tabbar.is-away) {
+    --db-tabbar-h: env(safe-area-inset-bottom);
   }
 
   .db-app .db-tabbar {
@@ -22,12 +29,17 @@
     left: 0;
     display: grid;
     grid-template-columns: repeat(5, minmax(0, 1fr));
-    height: var(--db-tabbar-h);
+    height: var(--db-tabbar-full);
+    transition: transform 0.22s ease;
     padding: 0 4px env(safe-area-inset-bottom);
     border-top: 1px solid var(--db-line);
     background: color-mix(in srgb, var(--db-card) 94%, transparent);
     backdrop-filter: blur(12px);
     -webkit-backdrop-filter: blur(12px);
+  }
+
+  .db-app .db-tabbar.is-away:not(:has(:focus-visible)) {
+    transform: translateY(100%);
   }
 
   .db-app .db-tab {
@@ -80,7 +92,7 @@
   /* Menu tài khoản / thông báo nằm trong thanh đầu trang (z-index 20):
      đang mở thì nâng cả thanh lên, kẻo thanh tab che mất nút Đăng xuất */
   .db-app .db-top:has(.um-panel, .db-pop.show) {
-    z-index: 45;
+    z-index: 58; /* trên cả nút nổi thêm khoản chi (55) */
   }
 
   /* Đã có tab "Thêm" thay cho nút ☰ (thêm .db-top cho mạnh hơn dashboardShell.css nạp sau) */
@@ -90,6 +102,12 @@
 
   /* Chừa chỗ cho thanh tab ở cuối trang */
   .db-app .db-main .db-view {
-    padding-bottom: calc(28px + var(--db-tabbar-h));
+    padding-bottom: calc(28px + var(--db-tabbar-full));
+  }
+}
+
+@media (max-width: 900px) and (prefers-reduced-motion: reduce) {
+  .db-app .db-tabbar {
+    transition: none;
   }
 }

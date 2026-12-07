@@ -1690,6 +1690,7 @@
     /* nằm trên thanh tab dưới màn hình (bottomNav.css) */
     bottom: calc(16px + var(--db-tabbar-h, env(safe-area-inset-bottom)));
     display: block;
+    transition: bottom 0.22s ease;
   }
 
   /* Ô nhập cao hơn cho dễ bấm, chữ 16px để iPhone không tự phóng to */
