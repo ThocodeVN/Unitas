@@ -312,9 +312,26 @@
   transition: background 0.15s, border-color 0.15s, opacity 0.15s;
 }
 
+/* ".db-app button { font: inherit }" (dashboardShell.css) mạnh hơn .fn-btn: đặt lại cỡ và độ đậm chữ của nút */
+.db-app .fn-btn {
+  font-size: 14px;
+  font-weight: 700;
+}
+
 .fn-btn:disabled {
   opacity: 0.45;
   cursor: not-allowed;
+}
+
+/* Nút phụ màu vàng nhạt: việc cần làm nhưng không tranh điểm nhấn với nút vàng chính */
+.fn-btn.fn-btn--soft {
+  border-color: color-mix(in srgb, var(--fn-gold) 45%, transparent);
+  background: color-mix(in srgb, var(--fn-gold) 16%, var(--db-card));
+  color: var(--c-pay-ink, #8a6a00);
+}
+
+.fn-btn.fn-btn--soft:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--fn-gold) 26%, var(--db-card));
 }
 
 .fn-btn.fn-btn--primary {
@@ -351,6 +368,7 @@
   color: #c9b2ff;
 }
 
+.db-app .fn-btn--sm,
 .fn-btn--sm {
   min-height: 32px;
   padding: 0 12px;
@@ -358,6 +376,7 @@
   font-size: 13px;
 }
 
+.db-app .fn-btn--wide,
 .fn-btn--wide {
   width: 100%;
   min-height: 46px;
@@ -502,10 +521,10 @@
   gap: 8px;
   min-height: 34px;
   padding: 0 14px;
-  border: 0;
-  border-radius: 8px;
-  background: var(--fn-gold);
-  color: #171714;
+  border: 1px solid color-mix(in srgb, var(--fn-gold) 45%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--fn-gold) 16%, var(--db-card));
+  color: var(--c-pay-ink, #8a6a00);
   font: inherit;
   font-size: 13px;
   font-weight: 700;
@@ -513,7 +532,7 @@
 }
 
 .fn-page .fn-todo:hover {
-  background: #ffc61a;
+  background: color-mix(in srgb, var(--fn-gold) 26%, var(--db-card));
 }
 
 /* ---------- Phần của bạn ---------- */
@@ -644,9 +663,10 @@
   list-style: none;
 }
 
+/* Cột "Đổi" luôn chừa chỗ để các giá trị thẳng hàng, kể cả dòng không có nút */
 .fn-settings li {
   display: grid;
-  grid-template-columns: 1fr auto auto;
+  grid-template-columns: 1fr auto 2.4em;
   align-items: center;
   gap: 12px;
   padding: 10px 0;
@@ -659,6 +679,14 @@
 
 .fn-settings span {
   color: var(--db-muted);
+}
+
+.fn-settings strong {
+  text-align: right;
+}
+
+.fn-settings .fn-link {
+  justify-self: end;
 }
 
 /* ---------- Danh sách ---------- */

@@ -33,6 +33,9 @@ const paymentSchema = new mongoose.Schema(
     // Số tiền thành viên báo đã đóng; khi thủ quỹ xác nhận thì là số tiền THẬT đã nhận
     amount: { type: Number, required: true, min: 1 },
     reportedAmount: { type: Number, default: null }, // số báo ban đầu nếu thủ quỹ sửa khi xác nhận
+    // Người đóng chọn đóng riêng một khoản: RENT = tiền nhà, LIVING = góp sinh hoạt.
+    // Không có = đóng chung, trừ theo thứ tự nợ cũ -> góp sinh hoạt -> tiền nhà (xem allocatePaid)
+    purpose: { type: String, enum: ["RENT", "LIVING"], default: undefined },
     // Kỳ cũ: đóng cho khoản nào bao nhiêu (giữ để đọc dữ liệu cũ)
     fees: [
       {

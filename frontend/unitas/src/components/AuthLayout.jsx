@@ -106,6 +106,7 @@ export default function AuthLayout() {
               {isLogin ? <>Chưa có tài khoản? <Link to="/register">Đăng ký miễn phí</Link></>
                        : <>Đã có tài khoản? <Link to="/login">Đăng nhập</Link></>}
             </p>
+            <p className="ua-legal"><Link to="/chinh-sach-rieng-tu">Chính sách quyền riêng tư</Link></p>
           </div>
         </div>
       </section>

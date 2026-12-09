@@ -173,10 +173,11 @@ export function BankAccountDialog({ user, onSaved, onClose }) {
 // ---------------------------------------------------------------------------
 // Mở mã QR để chuyển tiền cho một người (đã có sẵn số tiền + nội dung)
 // ---------------------------------------------------------------------------
-export function PayQrDialog({ title, subtitle, bank, amount, note, onClose, children }) {
+export function PayQrDialog({ title, subtitle, bank, amount, note, onClose, top, children }) {
   return createPortal(
     <Shell id="bq-pay-title" title={title} subtitle={subtitle} onClose={onClose}>
       <div className="pf-body bq-pay">
+        {top}
         {bank ? (
           <>
             <VietQrImage bank={bank} amount={amount} note={note} size={240} />
