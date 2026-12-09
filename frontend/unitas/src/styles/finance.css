@@ -1655,3 +1655,16 @@
 .fn-spare small { margin-top: 2px; font-size: 13px; line-height: 1.45; }
 .fn-spare-actions { display: flex; gap: 8px; }
 @media (max-width: 480px) { .fn-spare-actions { width: 100%; } .fn-spare-actions .fn-btn { flex: 1; } }
+
+/* Hướng dẫn bật SePay: dải số bước + liên kết mở trang SePay */
+.fn-steps { display: flex; gap: 6px; margin: 0 0 12px; padding: 0; list-style: none; }
+.fn-steps li { flex: 1; display: flex; align-items: center; gap: 6px; }
+.fn-steps li:not(:last-child)::after { content: ""; flex: 1; height: 2px; border-radius: 2px; background: var(--db-line, rgba(128, 128, 128, 0.3)); }
+.fn-steps li.is-done:not(:last-child)::after { background: var(--c-ok, #22a06b); }
+.fn-steps button { flex: none; display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 1px solid var(--db-line, rgba(128, 128, 128, 0.35)); border-radius: 50%; background: transparent; color: inherit; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.fn-steps li.is-on button { border-color: var(--db-gold, #f5b800); background: var(--db-gold, #f5b800); color: #171714; }
+.fn-steps li.is-done button { border-color: var(--c-ok, #22a06b); background: color-mix(in srgb, var(--c-ok, #22a06b) 16%, transparent); color: var(--c-ok-ink, #17744c); }
+.fn-step-title { margin: 0 0 10px; font-size: 16px; }
+.fn-ext { display: inline-flex; align-items: center; gap: 4px; margin: 0 0 10px; color: var(--c-tx-ink, #1f56a8); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.fn-guide .fn-ext { margin: 0; }
+.fn-more .fn-guide { margin-top: 8px; }
