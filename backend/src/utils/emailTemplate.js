@@ -79,7 +79,7 @@ export function renderEmail({ preheader, title, greeting, paragraphs = [], butto
         ${foot}
       </table>
       <p style="margin:18px 0 0;font-family:${FONT};font-size:12px;line-height:1.6;color:#8a8a84;text-align:center">
-        Thư tự động từ Unitas, vui lòng không trả lời thư này.
+        Cần hỗ trợ hoặc muốn xóa tài khoản? Cứ trả lời thư này.
       </p>
     </td></tr>
   </table>
