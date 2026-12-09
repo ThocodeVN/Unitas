@@ -87,9 +87,9 @@
 .st-card {
   min-width: 0;
   border: 1px solid var(--st-line);
-  border-radius: 15px;
+  border-radius: 12px;
   background: var(--db-card, #fff);
-  box-shadow: var(--db-shadow, 0 1px 2px rgb(0 0 0 / 4%), 0 6px 20px rgb(0 0 0 / 5%));
+  box-shadow: none;
 }
 
 .st-summary-card {
@@ -138,7 +138,7 @@
 }
 
 .st-summary-value {
-  overflow-wrap: anywhere;
+  white-space: nowrap; /* không bẻ số tiền giữa chừng */
   font-size: clamp(20px, 2.2vw, 26px);
   font-weight: 800;
   letter-spacing: -0.035em;
@@ -461,16 +461,11 @@
   }
 
   .st-summary-card {
-    grid-template-columns: 1fr auto;
-    align-items: center;
+    gap: 6px;
   }
 
   .st-summary-top {
-    grid-column: 1 / -1;
-  }
-
-  .st-summary-detail {
-    text-align: right;
+    margin-bottom: 4px;
   }
 }
 

@@ -328,9 +328,14 @@
   color: #0f2a1f;
 }
 
-.db-app .ov-setup li.is-done b {
-  color: var(--db-muted);
-  text-decoration: line-through;
+/* Bước đã xong: dấu tích xanh là đủ, giữ chữ dễ đọc (không gạch ngang) */
+.db-app .ov-setup li.is-done a {
+  border-color: color-mix(in srgb, #4fbf92 45%, var(--db-line));
+}
+
+.db-app .ov-setup small.ov-setup-ok {
+  color: #4fbf92;
+  font-weight: 600;
 }
 
 .db-app .ov-setup-text {
@@ -725,4 +730,287 @@
     --due: #9a7400;
     --late: #a9463d;
   }
+}
+
+/* ======================================================================
+   Giao diện mới (thử trên Tổng quan): bớt "thẻ nổi + màu pastel + vầng sáng",
+   theo kiểu sổ quỹ: chữ và số làm chủ, viền mảnh, một màu nhấn (vàng) cho việc cần làm.
+   ====================================================================== */
+.db-app .ov-page .db-section-title {
+  font-size: 15px;
+  letter-spacing: -0.01em;
+}
+
+.db-app .ov-cur {
+  margin-left: 0.12em;
+  color: var(--db-muted);
+  font-size: 0.55em;
+  font-weight: 600;
+  vertical-align: 0.55em;
+}
+
+/* Quỹ phòng: bỏ thẻ đen + vầng sáng vàng, số nằm thẳng trên nền trang */
+.db-app .ov-page .db-fund.ov-fund {
+  color: var(--db-ink);
+}
+
+.db-app .ov-page .db-fund.ov-fund::after {
+  display: none;
+}
+
+.db-app .ov-page .ov-fund .db-lbl {
+  color: var(--db-muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.db-app .ov-page .ov-fund .db-big {
+  color: var(--db-ink);
+  font-size: clamp(38px, 4.4vw, 48px);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+.db-app .ov-page .ov-split {
+  height: 6px;
+  margin-top: 14px;
+  border-radius: 2px;
+  gap: 2px;
+}
+
+.db-app .ov-page .ov-split i {
+  border-radius: 2px;
+}
+
+.db-app .ov-page .ov-parts {
+  margin-top: 10px;
+}
+
+.db-app .ov-page .ov-parts span {
+  color: var(--db-muted);
+}
+
+.db-app .ov-page .ov-parts b {
+  color: var(--db-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.db-app .ov-page .ov-refund {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--db-ink);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: var(--db-gold);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+  box-shadow: none;
+}
+
+/* Nút nhanh: biểu tượng mang màu riêng (không ô pastel), luôn có MỘT nút vàng nổi bật.
+   Máy tính: lưới 2×2 lấp đầy bên cạnh ô quỹ, có dòng gợi ý. Điện thoại: nút chính rộng cả hàng. */
+.db-app .ov-page .ov-quick,
+.db-app .ov-page .ov-quick.is-three {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 10px;
+}
+
+/* 3 nút phụ (thủ quỹ) chia 3 cột, 2 nút phụ (thành viên) chia đôi */
+.db-app .ov-page .ov-quick-btn {
+  grid-column: span 2;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  box-shadow: none;
+}
+
+.db-app .ov-page .ov-quick-btn:hover {
+  border-color: var(--q);
+  background: var(--db-card);
+  box-shadow: none;
+  transform: none;
+}
+
+.db-app .ov-page .ov-quick-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--q) 14%, transparent);
+  color: var(--q);
+}
+
+.db-app .ov-page .ov-quick-icon svg {
+  width: 19px;
+  height: 19px;
+  transform: none;
+}
+
+.db-app .ov-page .ov-quick-text strong {
+  overflow: visible;
+  font-size: 14.5px;
+  line-height: 1.25;
+  white-space: normal; /* xuống dòng thay vì cắt "Thêm khoả…" */
+}
+
+.db-app .ov-page .ov-quick-text small {
+  color: var(--db-muted);
+  font-size: 12px;
+}
+
+.db-app .ov-page .ov-quick.is-three .ov-quick-btn {
+  grid-column: span 3;
+}
+
+.db-app .ov-page .ov-quick .ov-quick-btn.is-primary {
+  order: -1;
+  grid-column: 1 / -1;
+  padding: 16px 18px;
+  border-color: var(--db-gold);
+  background: var(--db-gold);
+  color: #171714;
+}
+
+.db-app .ov-page .ov-quick-btn.is-primary:hover {
+  border-color: #ffc61a;
+  background: #ffc61a;
+}
+
+.db-app .ov-page .ov-quick-btn.is-primary .ov-quick-icon {
+  background: rgb(0 0 0 / 10%);
+  color: #171714;
+}
+
+.db-app .ov-page .ov-quick-btn.is-primary .ov-quick-text {
+  display: flex;
+  flex: 1;
+  flex-direction: row;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.db-app .ov-page .ov-quick-btn.is-primary .ov-quick-text strong {
+  font-size: 16px;
+}
+
+.db-app .ov-page .ov-quick-btn.is-primary .ov-quick-text small {
+  color: rgb(23 23 20 / 75%);
+  font-size: 14px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Máy tính: ô quỹ bên trái, nút nhanh lấp đầy bên phải */
+@media (min-width: 1101px) {
+  .db-app .ov-page .ov-top {
+    align-items: stretch;
+  }
+
+  .db-app .ov-page .ov-quick {
+    grid-auto-rows: 1fr;
+  }
+}
+
+/* Ô quỹ: nền vàng rất nhạt + viền vàng, số tiền là điểm nhấn của trang */
+.db-app .ov-page .db-fund.ov-fund {
+  padding: 20px 22px;
+  border: 1px solid color-mix(in srgb, var(--db-gold) 40%, var(--db-line));
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--db-gold) 8%, var(--db-card));
+}
+
+.db-app .ov-page .ov-split {
+  height: 8px;
+}
+
+.db-app .ov-page .ov-parts b {
+  font-size: 15px;
+}
+
+/* Đã đóng đủ: chữ xanh cho dễ thấy */
+.db-app .ov-pay-due.is-ok .ov-pay-amount {
+  color: #2f9e6a;
+}
+
+/* Tiền nhà của bạn: một dòng "còn phải đóng" thay cho hai ô số */
+.db-app .ov-pay-due {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 4px 0 14px;
+  border-bottom: 1px solid var(--db-line);
+}
+
+.db-app .ov-pay-due > div {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+
+.db-app .ov-pay-label {
+  color: var(--db-muted);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.db-app .ov-pay-amount {
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.db-app .ov-pay-due.is-ok .ov-pay-amount {
+  font-size: 17px;
+}
+
+.db-app .ov-pay-due small {
+  color: var(--db-muted);
+  font-size: 12.5px;
+}
+
+.db-app .ov-pay-due.is-late small {
+  color: #d9534f;
+  font-weight: 600;
+}
+
+.db-app .ov-pay-due .ov-pay-btn {
+  flex: none;
+  width: auto;
+  margin: 0;
+  padding-inline: 22px;
+}
+
+/* Gọi góp (thủ quỹ): nền tím nhạt, viền tím, chữ tím */
+.db-app .ov-page .ov-quick-btn.is-call {
+  border-color: color-mix(in srgb, #8b5cf6 50%, transparent);
+  background: color-mix(in srgb, #8b5cf6 12%, var(--db-card));
+}
+
+.db-app .ov-page .ov-quick-btn.is-call:hover {
+  border-color: #8b5cf6;
+  background: color-mix(in srgb, #8b5cf6 20%, var(--db-card));
+}
+
+.db-app .ov-page .ov-quick-btn.is-call .ov-quick-icon {
+  background: #8b5cf6;
+  color: #fff;
+}
+
+.db-app .ov-page .ov-quick-btn.is-call .ov-quick-text strong {
+  color: #5b30c4;
+}
+
+:root.theme-dark .db-app .ov-page .ov-quick-btn.is-call .ov-quick-text strong {
+  color: #c9b2ff;
+}
+
+.db-app .ov-page .ov-quick-btn.is-call .ov-quick-icon svg {
+  color: #fff;
 }

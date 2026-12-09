@@ -176,9 +176,8 @@
   min-width: 0;
   padding: 20px;
   border: 1px solid var(--db-line);
-  border-radius: 16px;
+  border-radius: 12px;
   background: var(--db-card);
-  box-shadow: var(--db-shadow);
 }
 
 .fn-card-head {
@@ -231,6 +230,22 @@
   color: var(--db-muted);
   font-size: 12.5px;
   line-height: 1.5;
+}
+
+.fn-locked {
+  margin: 12px 0 0;
+  color: var(--db-muted);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.fn-history-empty {
+  display: grid;
+  gap: 4px;
+  padding: 28px 16px;
+  border: 1px dashed var(--db-line);
+  border-radius: 14px;
+  text-align: center;
 }
 
 .fn-label {
@@ -321,6 +336,21 @@
   background: var(--db-field);
 }
 
+/* Nút "Gọi góp": tím, nổi hơn nút thường nhưng không tranh với nút vàng */
+.fn-btn.fn-btn--call {
+  border-color: color-mix(in srgb, #8b5cf6 50%, transparent);
+  background: color-mix(in srgb, #8b5cf6 12%, var(--db-card));
+  color: #5b30c4;
+}
+
+.fn-btn.fn-btn--call:hover:not(:disabled) {
+  background: color-mix(in srgb, #8b5cf6 20%, var(--db-card));
+}
+
+:root.theme-dark .fn-btn.fn-btn--call {
+  color: #c9b2ff;
+}
+
 .fn-btn--sm {
   min-height: 32px;
   padding: 0 12px;
@@ -394,10 +424,10 @@
   flex: none;
   align-items: center;
   gap: 6px;
-  padding: 4px 10px;
-  border-radius: 999px;
+  padding: 4px 9px;
+  border-radius: 6px;
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 650;
   white-space: nowrap;
 }
 
@@ -473,7 +503,7 @@
   min-height: 34px;
   padding: 0 14px;
   border: 0;
-  border-radius: 999px;
+  border-radius: 8px;
   background: var(--fn-gold);
   color: #171714;
   font: inherit;
@@ -489,7 +519,6 @@
 /* ---------- Phần của bạn ---------- */
 .fn-mine {
   gap: 10px;
-  border-top: 4px solid var(--fn-gold);
 }
 
 .fn-mine.is-paid { border-top-color: var(--fn-ok); }

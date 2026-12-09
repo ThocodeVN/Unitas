@@ -297,7 +297,7 @@ export default function ViecPhong() {
                         duty={d}
                         compact
                         isMine={same(d.assigneeId, me._id)}
-                        canToggle={isTreasurer || same(d.assigneeId, me._id)}
+                        canToggle={(isTreasurer || same(d.assigneeId, me._id)) && (d.status === "DONE" || d.date <= today)}
                         busy={busyId === d._id}
                         late={stateOf(d) === "late"}
                         onToggle={() => toggle(d)}
@@ -336,7 +336,7 @@ export default function ViecPhong() {
                     key={d._id}
                     duty={d}
                     isMine={same(d.assigneeId, me._id)}
-                    canToggle={isTreasurer || same(d.assigneeId, me._id)}
+                    canToggle={(isTreasurer || same(d.assigneeId, me._id)) && (d.status === "DONE" || d.date <= today)}
                     busy={busyId === d._id}
                     late={stateOf(d) === "late"}
                     onToggle={() => toggle(d)}

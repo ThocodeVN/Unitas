@@ -5,22 +5,22 @@
 .rs-count { margin-left: 6px; font-size: 14px; font-weight: 500; color: var(--db-muted); }
 
 /* ---------- Thẻ phòng ---------- */
-.db-app .rs-hero { display: flex; align-items: center; gap: 16px; padding: 22px 24px; border-color: #26241c; background: radial-gradient(circle at 92% 0, rgb(245 184 0 / 24%), transparent 45%), #0f0f0e; color: #fff; }
-.rs-hero-icon { flex: none; display: grid; place-items: center; width: 56px; height: 56px; border-radius: 16px; background: #f5b800; color: #111; }
-.db-app .rs-hero-icon svg { width: 28px; height: 28px; }
+.db-app .rs-hero { display: flex; align-items: center; gap: 16px; padding: 20px 22px; }
+.rs-hero-icon { flex: none; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 10px; background: var(--db-field); color: var(--db-ink); }
+.db-app .rs-hero-icon svg { width: 24px; height: 24px; }
 .rs-hero-main { flex: 1; min-width: 0; }
 .rs-hero-name { display: flex; align-items: center; gap: 10px; }
-.db-app .rs-hero-name h2 { margin: 0; color: #fff; font-size: 22px; overflow-wrap: anywhere; }
-.rs-hero p { margin: 3px 0 0; color: #aaa69a; font-size: 14px; }
-.rs-edit { flex: none; padding: 5px 11px; border: 1px solid rgb(255 255 255 / 22%); border-radius: 999px; background: none; color: #ddd9cc; font: inherit; font-size: 13px; cursor: pointer; }
-.rs-edit:hover { border-color: #f5b800; color: #f5b800; }
+.db-app .rs-hero-name h2 { margin: 0; color: var(--db-ink); font-size: 22px; letter-spacing: -0.01em; overflow-wrap: anywhere; }
+.rs-hero p { margin: 3px 0 0; color: var(--db-muted); font-size: 14px; }
+.rs-edit { flex: none; padding: 5px 11px; border: 1px solid var(--db-line); border-radius: 8px; background: none; color: var(--db-muted); font: inherit; font-size: 13px; cursor: pointer; }
+.rs-edit:hover { border-color: var(--db-ink); color: var(--db-ink); }
 .rs-hero form { display: flex; flex-wrap: wrap; gap: 8px; }
-.rs-hero .rs-input { flex: 1 1 180px; min-width: 0; height: 40px; padding: 0 12px; border: 1px solid #4a473c; border-radius: 10px; background: #1b1a17; color: #fff; font: inherit; font-size: 16px; }
+.rs-hero .rs-input { flex: 1 1 180px; min-width: 0; height: 40px; padding: 0 12px; border: 1px solid var(--db-line); border-radius: 10px; background: var(--db-field); color: var(--db-ink); font: inherit; font-size: 16px; }
 .db-app .rs-hero .db-btn { white-space: nowrap; }
 
 /* ---------- Thành viên ---------- */
 .rs-people { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; }
-.rs-person { position: relative; display: flex; flex-direction: column; align-items: center; gap: 12px; min-width: 0; padding: 24px 16px 20px; border: 1px solid var(--db-line); border-radius: 16px; background: var(--db-field); text-align: center; }
+.rs-person { position: relative; display: flex; flex-direction: column; align-items: center; gap: 12px; min-width: 0; padding: 24px 16px 20px; border: 1px solid var(--db-line); border-radius: 12px; background: var(--db-field); text-align: center; }
 .rs-person-info { max-width: 100%; min-width: 0; }
 .rs-person-info strong, .rs-person-info small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rs-person-info strong { font-size: 16px; }

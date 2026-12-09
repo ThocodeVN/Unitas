@@ -1,0 +1,192 @@
+/* ============================================================
+   Hệ màu của app — một chỗ để giữ các quy luật màu:
+   1. 60-30-10: 60% nền trung tính (trang + thẻ trắng), 30% thẻ chính
+      màu đậm (mỗi trang đúng MỘT thẻ), 10% vàng thương hiệu chỉ cho
+      thao tác quan trọng nhất (Đóng tiền, nút chính).
+   2. Mỗi chức năng một màu cố định khắp app (bảng --c-* ở dashboardShell.css):
+      vàng = đóng tiền, xanh dương = giao dịch, xanh ngọc = việc phòng, tím = gọi góp.
+   3. Xanh lá / đỏ / cam chỉ dùng cho TRẠNG THÁI (xong / quá hạn / đang chờ),
+      không dùng làm màu trang trí.
+   4. Chữ trên nền màu dùng bản đậm (--c-*-ink) để đủ tương phản 4.5:1;
+      nền tối dùng bản sáng của cùng màu.
+   Bộ chọn bắt đầu bằng ".db-app .db-main .db-view" để thắng CSS của từng trang (tải sau).
+   ============================================================ */
+
+/* ---------- Thẻ chính màu đậm (30%) ----------
+   Đổi biến màu ngay trên thẻ: mọi chữ / đường kẻ / ô bên trong tự sang bản sáng. */
+.db-app .db-main .db-view .ov-page .ov-fund.db-fund,
+.db-app .db-main .db-view .ct-stat.ct-stat--main,
+.db-app .db-main .db-view .fn-card.fn-mine,
+.db-app .db-main .db-view .fn-card.fn-hero,
+.db-app .db-main .db-view .vp-stat.vp-stat--main {
+  --db-ink: #fff;
+  --db-muted: rgb(255 255 255 / 68%);
+  --db-line: rgb(255 255 255 / 14%);
+  --db-field: rgb(255 255 255 / 9%);
+  --db-card: var(--c-hero);
+  --c-ok-ink: #5fd49b;
+  --c-bad-ink: #ff9a9a;
+  --c-warn-ink: #ffb57a;
+  --fn-ok: #6fd6a3;
+  --fn-ok-bg: rgb(111 214 163 / 16%);
+  --fn-bad: #ff9a8f;
+  --fn-bad-bg: rgb(255 120 110 / 16%);
+  --fn-gold-ink: #ffd25a;
+  --fn-gold-bg: rgb(245 184 0 / 18%);
+  border: 1px solid var(--c-hero);
+  background: var(--c-hero);
+  box-shadow: 0 10px 26px -14px rgb(28 27 23 / 55%);
+  color: var(--db-muted);
+}
+
+:root.theme-dark .db-app .db-main .db-view .ov-page .ov-fund.db-fund,
+:root.theme-dark .db-app .db-main .db-view .ct-stat.ct-stat--main,
+:root.theme-dark .db-app .db-main .db-view .fn-card.fn-mine,
+:root.theme-dark .db-app .db-main .db-view .fn-card.fn-hero,
+:root.theme-dark .db-app .db-main .db-view .vp-stat.vp-stat--main {
+  border-color: color-mix(in srgb, var(--db-gold) 34%, transparent);
+  box-shadow: none;
+}
+
+/* Quỹ sinh hoạt sắp hết: viền đỏ (trạng thái) */
+.db-app .db-main .db-view .ov-page .ov-fund.db-fund.ov-fund-low {
+  border-color: var(--c-bad);
+}
+
+/* Chữ / số trong thẻ chính */
+.db-app .db-main .db-view .ov-page .ov-fund .db-big,
+.db-app .db-main .db-view .ct-stat--main .ct-stat-big,
+.db-app .db-main .db-view .vp-stat--main strong,
+.db-app .db-main .db-view .fn-mine .fn-mine-amount:not(.is-late, .is-ok, .is-muted),
+.db-app .db-main .db-view .fn-hero .fn-hero-amount,
+.db-app .db-main .db-view .fn-mine .fn-lines li.is-total {
+  color: #fff;
+}
+
+.db-app .db-main .db-view .ov-page .ov-fund .ov-cur {
+  color: rgb(255 255 255 / 60%);
+}
+
+.db-app .db-main .db-view .ov-page .ov-fund .ov-refund {
+  color: #fff;
+}
+
+.db-app .db-main .db-view .ov-page .ov-fund .ov-split {
+  background: rgb(255 255 255 / 10%);
+}
+
+/* ---------- Màu chức năng cho nút nhanh ở Tổng quan ---------- */
+.db-app .db-main .db-view .ov-page .ov-quick-btn.is-gold { --q: var(--c-pay); --q-ink: var(--c-pay-ink); }
+.db-app .db-main .db-view .ov-page .ov-quick-btn.is-green { --q: var(--c-tx); --q-ink: var(--c-tx-ink); }
+.db-app .db-main .db-view .ov-page .ov-quick-btn.is-blue { --q: var(--c-duty); --q-ink: var(--c-duty-ink); }
+.db-app .db-main .db-view .ov-page .ov-quick-btn.is-violet { --q: var(--c-call); --q-ink: var(--c-call-ink); }
+
+/* Điện thoại: hàng biểu tượng kiểu app ngân hàng — ô màu đặc + nhãn ngắn bên dưới.
+   Nút chính (vàng) có thêm vòng sáng để mắt thấy trước. */
+@media (max-width: 600px) {
+  .db-app .db-main .db-view .ov-page .ov-quick {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+    padding: 14px 6px 12px;
+    border: 1px solid var(--db-line);
+    border-radius: 14px;
+    background: var(--db-card);
+  }
+
+  .db-app .db-main .db-view .ov-page .ov-quick.is-three {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .db-app .db-main .db-view .ov-page .ov-quick .ov-quick-btn {
+    order: 0;
+    grid-column: auto;
+    flex-direction: column;
+    justify-content: flex-start;
+    gap: 8px;
+    min-width: 0;
+    padding: 2px;
+    border: 0;
+    background: none;
+    text-align: center;
+  }
+
+  .db-app .db-main .db-view .ov-page .ov-quick .ov-quick-btn .ov-quick-icon {
+    width: 50px;
+    height: 50px;
+    border-radius: 16px;
+    background: var(--q);
+    color: #fff;
+  }
+
+  .db-app .db-main .db-view .ov-page .ov-quick .ov-quick-btn .ov-quick-icon svg {
+    width: 23px;
+    height: 23px;
+    color: #fff;
+  }
+
+  /* Vàng đặc chỉ dành cho nút chính (quy luật 10%): ô Thanh toán thường thì nền vàng nhạt */
+  .db-app .db-main .db-view .ov-page .ov-quick .ov-quick-btn.is-gold:not(.is-primary) .ov-quick-icon {
+    background: color-mix(in srgb, var(--c-pay) 24%, transparent);
+  }
+
+  .db-app .db-main .db-view .ov-page .ov-quick .ov-quick-btn.is-gold:not(.is-primary) .ov-quick-icon svg {
+    color: var(--c-pay-ink);
+  }
+
+  .db-app .db-main .db-view .ov-page .ov-quick .ov-quick-btn.is-primary .ov-quick-icon {
+    background: var(--c-pay);
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--c-pay) 28%, transparent);
+  }
+
+  .db-app .db-main .db-view .ov-page .ov-quick .ov-quick-btn.is-primary .ov-quick-icon svg {
+    color: #171714;
+  }
+
+  .db-app .db-main .db-view .ov-page .ov-quick .ov-quick-text,
+  .db-app .db-main .db-view .ov-page .ov-quick .ov-quick-btn.is-primary .ov-quick-text {
+    display: block;
+    flex: none;
+  }
+
+  .db-app .db-main .db-view .ov-page .ov-quick .ov-quick-text strong,
+  .db-app .db-main .db-view .ov-page .ov-quick .ov-quick-btn.is-primary .ov-quick-text strong {
+    display: block;
+    color: var(--db-ink);
+    font-size: 12px;
+    font-weight: 650;
+    line-height: 1.25;
+    white-space: normal;
+  }
+
+  .db-app .db-main .db-view .ov-page .ov-quick .ov-quick-text small {
+    display: none;
+  }
+
+  .db-app .db-main .db-view .ov-page .ov-quick .ov-quick-btn:hover {
+    border: 0;
+    background: none;
+  }
+}
+
+/* ---------- Thanh tab dưới: tab đang mở có viên vàng nhạt sau biểu tượng ---------- */
+@media (max-width: 900px) {
+  .db-app .db-tabbar .db-tab svg {
+    box-sizing: content-box;
+    width: 22px;
+    height: 22px;
+    padding: 4px 16px;
+    border-radius: 999px;
+    box-shadow: none;
+    transition: background 0.15s, transform 0.15s;
+  }
+
+  .db-app .db-tabbar .db-tab.on svg {
+    background: color-mix(in srgb, var(--db-gold) 28%, transparent);
+    box-shadow: none;
+  }
+
+  .db-app .db-tabbar .db-tab.on {
+    color: var(--db-ink);
+    font-weight: 750;
+  }
+}

@@ -8,6 +8,7 @@ import { formatVND } from "../utils/format";
 import { autoPayNote } from "../utils/vietqr";
 import {
   closeBill,
+  reopenBill,
   confirmPayment,
   convertBill,
   getBill,
@@ -252,7 +253,7 @@ export default function Payment() {
           <div className="fn-sub-head">
             <span className="fn-label">Góp sinh hoạt tháng này</span>
             {canCallTopup && (
-              <button className="fn-btn fn-btn--ghost fn-btn--sm" type="button" onClick={() => setDialog("topup")}>+ Gọi góp</button>
+              <button className="fn-btn fn-btn--call fn-btn--sm" type="button" onClick={() => setDialog("topup")}>+ Gọi góp</button>
             )}
           </div>
           {topups.length > 0 ? (
@@ -281,14 +282,14 @@ export default function Payment() {
             <li>
               <span>Cách chia</span>
               <strong>{bill.splitMode === "manual" ? "Nhập tay" : "Chia đều"}</strong>
-              <button className="fn-link" type="button" onClick={() => setDialog("split")}>Đổi</button>
+              {!bill.closed && <button className="fn-link" type="button" onClick={() => setDialog("split")}>Đổi</button>}
             </li>
           )}
           {!landlord && bill.sharedTotal > 0 && (credit > 0 || (living?.balance || 0) > 0) && (
             <li>
               <span>Trừ quỹ dư</span>
               <strong>{credit ? formatVND(credit) : "Không"}</strong>
-              <button className="fn-link" type="button" onClick={() => setDialog("credit")}>Đổi</button>
+              {!bill.closed && <button className="fn-link" type="button" onClick={() => setDialog("credit")}>Đổi</button>}
             </li>
           )}
         </ul>
@@ -387,12 +388,22 @@ export default function Payment() {
 
             {!noRent && rentExtras}
 
+            {bill.closed && !bill.legacy && (
+              <p className="fn-locked">
+                Đã chốt, tiền nhà không sửa được nữa.
+                {isTreasurer && (bill.canReopen ? " Chưa ai đóng tiền nên bạn còn mở lại được." : " Đã có người đóng tiền.")}
+              </p>
+            )}
+
             <div className="fn-actions">
               {bill.hasReceipt && <button className="fn-btn fn-btn--ghost" type="button" onClick={() => setDialog("receipt")}>Xem phiếu thu</button>}
-              {isTreasurer && !bill.legacy && rentFees.length > 0 && (
-                <button className={`fn-btn ${!bill.closed && blank.length ? "fn-btn--primary" : "fn-btn--ghost"}`} type="button" onClick={() => edit()}>
-                  {bill.closed ? "Điều chỉnh" : blank.length ? `Nhập ${blank.join(", ").toLowerCase()}` : "Sửa"}
+              {isTreasurer && !bill.legacy && rentFees.length > 0 && !bill.closed && (
+                <button className={`fn-btn ${blank.length ? "fn-btn--primary" : "fn-btn--ghost"}`} type="button" onClick={() => edit()}>
+                  {blank.length ? `Nhập ${blank.join(", ").toLowerCase()}` : "Sửa"}
                 </button>
+              )}
+              {isTreasurer && !bill.legacy && bill.closed && bill.canReopen && (
+                <button className="fn-btn fn-btn--ghost" type="button" onClick={() => setDialog("reopen")}>Mở lại để sửa</button>
               )}
               {isTreasurer && !bill.closed && !bill.legacy && bill.rentTotal > 0 && !blank.length && (
                 <button className="fn-btn fn-btn--primary" type="button" onClick={() => setDialog("publish")}>Gửi cho cả phòng</button>
@@ -539,8 +550,22 @@ export default function Payment() {
       {dialog === "publish" && (
         <ConfirmDialog title={`Gửi tiền nhà ${monthTitle(period).toLowerCase()}?`} confirmLabel={busy ? "Đang gửi…" : "Gửi cho cả phòng"} busy={busy} onConfirm={publish} onCancel={close}>
           Tổng {formatVND(bill.rentTotal)}{credit ? `, trừ ${formatVND(credit)} quỹ dư` : ""}, hạn {bill.dueDate ? shortDate(bill.dueDate) : "chưa đặt"}. Mỗi người nhận thông báo số tiền của mình.
-          Sau khi gửi vẫn sửa được nhưng phải ghi lý do.
+          Gửi rồi là chốt: tiền nhà và cách chia không sửa được nữa (chỉ mở lại được khi chưa ai đóng tiền).
         </ConfirmDialog>
+      )}
+      {dialog === "reopen" && (
+        <ReasonDialog
+          title="Mở lại để sửa tiền nhà?"
+          subtitle="Cả phòng được báo. Sửa xong bấm gửi lại để chốt."
+          label="Lý do mở lại"
+          placeholder="VD: nhập nhầm tiền điện"
+          submitLabel="Mở lại"
+          onClose={close}
+          onSubmit={async (reason) => {
+            const { bill: data } = await reopenBill(period, reason);
+            done(data, "Đã mở lại. Sửa xong nhớ gửi lại cho cả phòng.");
+          }}
+        />
       )}
       {dialog === "landlord" && (
         <LandlordDialog period={period} amountDue={bill.rentTotal} fund={living?.fund ?? 0} onClose={close} onDone={(data) => done(data, "Đã ghi trả chủ nhà. Cả phòng xem được hóa đơn.")} />
@@ -620,7 +645,8 @@ function MyCard({ bill, mine, days, onPay }) {
   const lastRejected = bill.payments.find((p) => p.status === "REJECTED" && String(p.user._id) === String(mine.userId));
 
   let state;
-  if (mine.remaining > 0) state = "due";
+  // Đang có lần báo chờ xác nhận thì chờ xong mới báo tiếp (máy chủ cũng chặn báo trùng)
+  if (mine.remaining > 0 && !(mine.pending > 0)) state = "due";
   else if (mine.pending > 0) state = "wait";
   else if (mine.mustPay > 0) state = "paid";
   else if (!bill.closed && bill.rentTotal > 0) state = "draft";

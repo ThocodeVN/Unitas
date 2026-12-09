@@ -29,7 +29,7 @@ const PARTS = [
 ];
 const STATE = {
   paid: { icon: "✓", label: "Đã đóng đủ" },
-  pending: { icon: "⏳", label: "Chờ thủ quỹ xác nhận" },
+  pending: { icon: "…", label: "Chờ thủ quỹ xác nhận" },
   due: { icon: "✗", label: "Chưa đóng đủ" },
   none: { icon: "–", label: "Không phải đóng" },
 };
@@ -121,10 +121,12 @@ export default function Dashboard() {
   };
   useAutoPaid(autoPay && payOpen && !payBusy, bill?.period, (_, v) => paidDone(`Quỹ đã nhận ${formatVND(v)} của bạn.`));
 
-  const markPaid = async () => {
+  // cash: đưa tiền mặt (phòng đã bật tự xác nhận chỉ còn đường báo này)
+  const markPaid = async (cash = false) => {
     setPayBusy(true);
     try {
-      const { auto } = await createPayment(bill.period, { amount: my.remaining, source: "ACCOUNT" });
+      const payload = cash ? { amount: my.remaining, source: "CASH", note: "Đưa tiền mặt" } : { amount: my.remaining, source: "ACCOUNT" };
+      const { auto } = await createPayment(bill.period, payload);
       paidDone(auto ? "Tiền này đã được tự ghi nhận rồi." : isTreasurer ? "Đã ghi nhận bạn đóng tiền vào quỹ." : "Đã báo đóng tiền. Tiền vào quỹ khi thủ quỹ xác nhận.");
     } catch (err) {
       setNotice(err.message);
@@ -146,7 +148,7 @@ export default function Dashboard() {
               </Link>
             )}
           </div>
-          <div className="db-big">{formatVND(fundBalance)}</div>
+          <div className="db-big"><Money value={fundBalance} /></div>
           {bd && (
             <div className="ov-split" aria-hidden="true">
               {PARTS.map((p) => bd[p.key] > 0 && <i key={p.key} style={{ flexGrow: bd[p.key], background: p.color }} />)}
@@ -166,7 +168,7 @@ export default function Dashboard() {
 
         {/* ---------- 7. Nút nhanh ---------- */}
         <nav className={`ov-quick${isTreasurer ? "" : " is-three"}`} aria-label="Thao tác nhanh">
-          {my?.remaining > 0 ? (
+          {my?.remaining > 0 && !my?.pending ? (
             <button type="button" className="ov-quick-btn is-primary" onClick={() => setPayOpen(true)}>
               <QuickText icon="wallet" title="Đóng tiền" hint={`Còn ${formatVND(my.remaining)}`} />
             </button>
@@ -175,7 +177,8 @@ export default function Dashboard() {
               <QuickText icon="wallet" title="Thanh toán" hint="Tháng này của bạn" />
             </Link>
           )}
-          <Link to="/giao-dich?them=1" className="ov-quick-btn is-green">
+          {/* Không còn phải đóng: nút "thêm khoản chi" thành nút chính, trang luôn có một điểm nhấn */}
+          <Link to="/giao-dich?them=1" className={`ov-quick-btn is-green${my?.remaining > 0 && !my?.pending ? "" : " is-primary"}`}>
             {isTreasurer ? (
               <QuickText icon="receipt" title="Thêm khoản chi" hint="Chi từ quỹ chung" />
             ) : (
@@ -186,7 +189,7 @@ export default function Dashboard() {
             <QuickText icon="calendar" title="Lịch trực" hint="Việc vệ sinh" />
           </Link>
           {isTreasurer && (
-            <Link to="/thanh-toan" className="ov-quick-btn is-violet">
+            <Link to="/thanh-toan" className="ov-quick-btn is-violet is-call">
               <QuickText icon="users" title="Gọi góp" hint="Góp sinh hoạt" />
             </Link>
           )}
@@ -210,7 +213,7 @@ export default function Dashboard() {
               <li key={s.key} className={summary.setup[s.key] ? "is-done" : ""}>
                 <Link to={s.to}>
                   <span className="ov-setup-check" aria-hidden="true">{summary.setup[s.key] ? "✓" : ""}</span>
-                  <span className="ov-setup-text"><b>{s.title}</b><small>{s.hint}</small></span>
+                  <span className="ov-setup-text"><b>{s.title}</b>{summary.setup[s.key] ? <small className="ov-setup-ok">Đã xong</small> : <small>{s.hint}</small>}</span>
                   {!summary.setup[s.key] && <span className="ov-setup-go" aria-hidden="true">›</span>}
                 </Link>
               </li>
@@ -341,12 +344,22 @@ export default function Dashboard() {
           note={payNote}
           onClose={() => setPayOpen(false)}
         >
-          {autoPay && <p className="fn-dlg-wait" role="status">Đang chờ tiền về. Nhớ giữ nguyên nội dung chuyển khoản.</p>}
+          {autoPay && (
+            <>
+              <p className="fn-dlg-wait" role="status">Chuyển khoản xong là app tự ghi nhận, không cần báo. Nhớ giữ nguyên nội dung.</p>
+              <p className="fn-cash">
+                Đưa tiền mặt cho thủ quỹ?{" "}
+                <button type="button" disabled={payBusy} onClick={() => markPaid(true)}>{payBusy ? "Đang gửi…" : "Báo đã đưa tiền mặt"}</button>
+              </p>
+            </>
+          )}
           <footer className="pf-foot">
-            <button className="pf-btn pf-btn--ghost" type="button" disabled={payBusy} onClick={() => setPayOpen(false)}>Để sau</button>
-            <button className="pf-btn" type="button" disabled={payBusy} onClick={markPaid}>
-              {payBusy ? "Đang gửi…" : isTreasurer ? "Ghi nhận đã đóng" : autoPay ? "Báo thủ quỹ" : "Tôi đã chuyển xong"}
-            </button>
+            <button className="pf-btn pf-btn--ghost" type="button" disabled={payBusy} onClick={() => setPayOpen(false)}>{autoPay ? "Đóng" : "Để sau"}</button>
+            {!autoPay && (
+              <button className="pf-btn" type="button" disabled={payBusy} onClick={() => markPaid()}>
+                {payBusy ? "Đang gửi…" : isTreasurer ? "Ghi nhận đã đóng" : "Tôi đã chuyển xong"}
+              </button>
+            )}
           </footer>
         </PayQrDialog>
       )}
@@ -354,7 +367,7 @@ export default function Dashboard() {
   );
 }
 
-// Nội dung một ô thao tác nhanh: biểu tượng màu, tên và một dòng gợi ý ngắn
+// Nút nhanh: biểu tượng một màu + tên; dòng gợi ý chỉ hiện ở nút chính (số tiền còn phải đóng)
 function QuickText({ icon, title, hint }) {
   return (
     <>
@@ -363,7 +376,16 @@ function QuickText({ icon, title, hint }) {
         <strong>{title}</strong>
         <small>{hint}</small>
       </span>
-      <span className="ov-quick-arrow" aria-hidden="true">›</span>
+    </>
+  );
+}
+
+// Số tiền kiểu sổ sách: số đậm, chữ "đ" nhỏ và nhạt
+function Money({ value }) {
+  return (
+    <>
+      {Number(value || 0).toLocaleString("vi-VN")}
+      <span className="ov-cur">đ</span>
     </>
   );
 }
@@ -392,22 +414,21 @@ function MyPayments({ my, bill, onPay }) {
 
   return (
     <div className="ov-pay">
-      <div className="ov-pay-tiles">
-        <div className={`ov-pay-tile${paid > 0 ? " is-ok" : ""}`}>
-          <span>Đã đóng</span>
-          <strong>{formatVND(paid)}</strong>
-          <small>{my?.creditNext > 0 ? `Dư ${formatVND(my.creditNext)} cho tháng sau` : pending > 0 ? `${formatVND(pending)} chờ xác nhận` : "Trong tháng này"}</small>
+      <div className={`ov-pay-due${late ? " is-late" : left > 0 ? " is-due" : pending === 0 && bill.closed ? " is-ok" : ""}`}>
+        <div>
+          <span className="ov-pay-label">{left > 0 ? "Còn phải đóng" : "Tháng này"}</span>
+          <strong className="ov-pay-amount">{left > 0 ? <Money value={left} /> : leftNote}</strong>
+          <small>
+            {left > 0 ? leftNote : null}
+            {left > 0 && paid > 0 ? " · " : ""}
+            {paid > 0 ? `đã đóng ${formatVND(paid)}` : ""}
+            {my?.creditNext > 0 ? ` · dư ${formatVND(my.creditNext)} cho tháng sau` : pending > 0 && left > 0 ? ` · ${formatVND(pending)} chờ xác nhận` : ""}
+          </small>
         </div>
-        <div className={`ov-pay-tile${late ? " is-late" : left > 0 ? " is-due" : ""}`}>
-          <span>Chưa đóng</span>
-          <strong>{formatVND(left)}</strong>
-          <small>{leftNote}</small>
-        </div>
+        {left > 0 && pending === 0 && (
+          <button type="button" className="db-btn ov-pay-btn" onClick={onPay}>Đóng tiền</button>
+        )}
       </div>
-
-      {left > 0 && (
-        <button type="button" className="db-btn ov-pay-btn" onClick={onPay}>Đóng tiền</button>
-      )}
 
       {recent.length > 0 ? (
         <ul className="ov-pay-list" aria-label="Các lần đóng gần đây">

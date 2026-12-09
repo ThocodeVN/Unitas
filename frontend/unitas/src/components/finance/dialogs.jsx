@@ -56,14 +56,20 @@ export function PayDialog({ period, remaining, bank, transferCode, autoPay, isTr
   const value = Number(amount) || 0;
   const note = autoPay ? transferCode : `${transferCode} ${value || ""}`.trim();
   useAutoPaid(Boolean(autoPay) && !busy, period, onPaid);
-  const submit = (e) => {
-    e.preventDefault();
+  // Đã bật tự xác nhận: chuyển khoản xong là app tự ghi nhận, không có nút báo.
+  // Chỉ còn đường báo khi đưa tiền mặt (SePay không thấy được tiền mặt).
+  const waiting = Boolean(autoPay) && !isTreasurer;
+  const send = (cash) => {
     if (!value) return setError("Nhập số tiền bạn đóng.");
     run(async () => {
-      const { bill, auto } = await createPayment(period, { amount: value, source: "ACCOUNT" });
+      const { bill, auto } = await createPayment(period, cash ? { amount: value, source: "CASH", note: "Đưa tiền mặt" } : { amount: value, source: "ACCOUNT" });
       if (auto) onPaid(bill, value);
       else onDone(bill, value);
     });
+  };
+  const submit = (e) => {
+    e.preventDefault();
+    if (!waiting) send(false);
   };
   return (
     <Shell id="fn-pay-title" title={`Đóng tiền ${monthTitle(period).toLowerCase()}`} subtitle={isTreasurer ? "Bạn là thủ quỹ: tiền được ghi vào quỹ ngay." : autoPay ? "Quét mã và chuyển khoản, app tự ghi nhận." : "Chuyển khoản cho thủ quỹ rồi bấm “Tôi đã chuyển”."} busy={busy} onClose={onClose}>
@@ -89,15 +95,24 @@ export function PayDialog({ period, remaining, bank, transferCode, autoPay, isTr
             </p>
           )
         )}
-        {autoPay && (
+        {waiting && (
           <>
-            <p className="fn-dlg-wait" role="status">Đang chờ tiền về. Nhớ giữ nguyên nội dung chuyển khoản.</p>
-            <p className="fn-dlg-hint">Đưa tiền mặt, hoặc chuyển rồi mà lâu chưa thấy ghi nhận? Bấm “Báo thủ quỹ”.</p>
+            <p className="fn-dlg-wait" role="status">Chuyển khoản xong là app tự ghi nhận, không cần báo. Nhớ giữ nguyên nội dung.</p>
+            <p className="fn-cash">
+              Đưa tiền mặt cho thủ quỹ?{" "}
+              <button type="button" disabled={busy || !value} onClick={() => send(true)}>{busy ? "Đang gửi…" : `Báo đã đưa ${value ? formatVND(value) : ""} tiền mặt`}</button>
+            </p>
           </>
         )}
         {!isTreasurer && !autoPay && <p className="fn-dlg-hint">Tiền vào quỹ sau khi thủ quỹ xác nhận đã nhận đúng số tiền.</p>}
         <Err text={error} />
-        <Foot busy={busy} onClose={onClose} disabled={!value} cancelLabel={autoPay ? "Đóng" : "Hủy"} submitLabel={isTreasurer ? "Ghi vào quỹ" : autoPay ? "Báo thủ quỹ" : "Tôi đã chuyển"} busyLabel="Đang gửi…" />
+        {waiting ? (
+          <footer className="pf-foot">
+            <button className="pf-btn pf-btn--ghost" type="button" disabled={busy} onClick={onClose}>Đóng</button>
+          </footer>
+        ) : (
+          <Foot busy={busy} onClose={onClose} disabled={!value} submitLabel={isTreasurer ? "Ghi vào quỹ" : "Tôi đã chuyển"} busyLabel="Đang gửi…" />
+        )}
       </form>
     </Shell>
   );

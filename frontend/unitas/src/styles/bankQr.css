@@ -89,4 +89,8 @@
 .fn-dlg-wait::before { content: ""; flex: none; width: 9px; height: 9px; border-radius: 50%; background: #5fb58a; animation: fn-pulse 1.4s infinite; }
 @keyframes fn-pulse { 50% { opacity: 0.25; } }
 @media (prefers-reduced-motion: reduce) { .fn-dlg-wait::before { animation: none; } }
+/* Phòng đã bật tự xác nhận: đường báo duy nhất còn lại là đưa tiền mặt, để nhỏ như một dòng chữ */
+.fn-cash { margin: 10px 0 0; font-size: 13px; opacity: 0.75; }
+.fn-cash button { padding: 4px 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.fn-cash button:disabled { opacity: 0.5; cursor: default; }
 .bq-pay .pf-btn { white-space: nowrap; }

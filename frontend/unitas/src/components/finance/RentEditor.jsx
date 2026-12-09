@@ -126,7 +126,7 @@ export default function RentEditor({ bill, memberCount, initialFile, onSaved, on
                 placeholder="Nhập số tiền"
                 onChange={(e) => setRow(r.key, { amount: e.target.value.replace(/\D/g, "").replace(/^0+(?=\d)/, "").slice(0, 12) })}
               />
-              <span aria-hidden="true">₫</span>
+              <span aria-hidden="true">đ</span>
             </label>
             <span className="fn-editor-tags">
               <button type="button" className={`fn-tag${r.variable ? " is-on" : ""}`} aria-pressed={r.variable} title="Tháng sau để trống số tiền chờ nhập lại" onClick={() => setRow(r.key, { variable: !r.variable })}>

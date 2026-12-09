@@ -62,7 +62,7 @@ export function MoneyInput({ id, value, onChange, autoFocus, placeholder = "0", 
         value={value === "" || value === undefined ? "" : Number(value).toLocaleString("vi-VN")}
         onChange={(e) => onChange(e.target.value.replace(/\D/g, "").replace(/^0+(?=\d)/, "").slice(0, 12))}
       />
-      <span aria-hidden="true">₫</span>
+      <span aria-hidden="true">đ</span>
     </label>
   );
 }

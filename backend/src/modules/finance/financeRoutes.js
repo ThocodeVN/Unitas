@@ -26,6 +26,7 @@ import {
   confirmPayment as confirmBillPayment,
   rejectPayment,
   closeBill,
+  reopenBill,
   saveItems,
   convertLegacyBill,
   scanRentBill,
@@ -76,6 +77,7 @@ router.post("/bills/:period/payments", createPayment);
 router.post("/bills/:period/payments/:paymentId/confirm", confirmBillPayment);
 router.post("/bills/:period/payments/:paymentId/reject", rejectPayment);
 router.post("/bills/:period/close", closeBill);
+router.post("/bills/:period/reopen", reopenBill);
 router.put("/bills/:period/items", saveItems);
 router.post("/bills/:period/convert", convertLegacyBill);
 router.post("/bills/:period/scan", scanRentBill);

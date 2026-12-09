@@ -1,7 +1,7 @@
 import mongoose from "mongoose";
 import Room from "../room/roomModel.js";
 import Expense from "./expenseModel.js";
-import { categoryNames } from "./categoryController.js";
+import { categoryNames, checkBudget } from "./categoryController.js";
 import { readReceiptText } from "./receiptOcr.js";
 import { aiEnabled, aiParseSpeech, aiReadReceipt } from "./aiParser.js";
 import Transaction from "./transactionModel.js";
@@ -233,6 +233,7 @@ export async function createExpense(req, res) {
         actor: user._id,
       });
     }
+    await checkBudget(user.roomJoined, expense.category, expense.date);
     const full = await populated(Expense.findById(expense._id));
     return res.status(201).json({ expense: { ...toDto(full), canEdit: true } });
   }
@@ -282,6 +283,7 @@ export async function createExpense(req, res) {
     actor: user._id,
   });
 
+  await checkBudget(room._id, expense.category, expense.date);
   const full = await populated(Expense.findById(expense._id));
   return res.status(201).json({ expense: { ...toDto(full), canEdit: true }, fundBalance: room.fundBalance });
 }
@@ -363,6 +365,7 @@ export async function updateExpense(req, res) {
     throw err;
   }
 
+  await checkBudget(user.roomJoined, expense.category, expense.date);
   const onlyImage = Object.keys(data).every((k) => k === "receiptImage" || k === "hasReceipt");
   if (onlyImage && data.receiptImage) {
     // Một hóa đơn bị tách thành nhiều khoản (theo danh mục): gắn luôn ảnh cho các khoản cùng hóa đơn
@@ -523,6 +526,7 @@ export async function restoreExpense(req, res) {
     link: "/giao-dich",
     actor: user._id,
   });
+  await checkBudget(user.roomJoined, expense.category, expense.date);
   const full = await populated(Expense.findById(expense._id));
   return res.json({ expense: withAccess(toDto(full), full, user), fundBalance });
 }

@@ -66,7 +66,7 @@ export default function AuthLayout() {
             <span>Quỹ phòng</span>
             <span className="ua-preview-pill">● Đã thu đủ</span>
           </div>
-          <strong>4.183.000 ₫</strong>
+          <strong>4.183.000đ</strong>
           <div className="ua-preview-bar"><i style={{ width: '72%' }} /><i style={{ width: '18%' }} /></div>
           <div className="ua-preview-foot">
             <span className="ua-preview-faces"><b>A</b><b>B</b><b>C</b></span>

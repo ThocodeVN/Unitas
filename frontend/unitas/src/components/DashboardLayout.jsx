@@ -6,9 +6,12 @@ import Icon from "./Icon";
 import { InstallBanner, OfflineBanner } from "./InstallApp";
 import NotificationBell from "./NotificationBell";
 import Sidebar from "./Sidebar";
-import { callName } from "../utils/callName";
 import { findTitle } from "../utils/nav";
 import "../styles/dashboardShell.css";
+import "../styles/colorSystem.css";
+
+// "Thứ Tư, 9 tháng 12"
+const TODAY_FMT = new Intl.DateTimeFormat("vi-VN", { weekday: "long", day: "numeric", month: "long", timeZone: "Asia/Ho_Chi_Minh" });
 
 export default function DashboardLayout({
   me,
@@ -50,10 +53,10 @@ export default function DashboardLayout({
             <Icon name="menu" />
           </button>
           {pathname === "/" ? (
-            // Tổng quan: lời chào nằm luôn trên thanh đầu trang, không tốn thêm một khối riêng
+            // Tổng quan: tên phòng + hôm nay, không chào hỏi
             <div className="db-greet">
-              <h1>Xin chào, {callName(me?.fullName)}</h1>
-              <p>{room?.roomName}</p>
+              <h1>{room?.roomName || "Tổng quan"}</h1>
+              <p>{TODAY_FMT.format(new Date())}</p>
             </div>
           ) : (
             <h1>{findTitle(pathname)}</h1>

@@ -4,8 +4,9 @@ import mongoose from "mongoose";
 //
 // - Thủ quỹ đặt các KHOẢN CẦN ĐÓNG (tiền phòng, điện nước, quỹ sinh hoạt...). Khoản chi tiêu
 //   ở trang Giao dịch KHÔNG sinh ra khoản phải đóng (tiền đó đã lấy từ quỹ mọi người đóng).
-// - Thủ quỹ bấm "Chốt và gửi" thì khoản đóng mới thành nghĩa vụ của từng người.
-//   Sau đó vẫn điều chỉnh được nhưng phải ghi lý do (lưu lại trong `changes`).
+// - Thủ quỹ bấm "Chốt và gửi" thì khoản đóng mới thành nghĩa vụ của từng người và bị KHÓA:
+//   không sửa tiền nhà / cách chia được nữa. Chưa ai đóng tiền kỳ đó thì thủ quỹ được "mở lại để sửa"
+//   (ghi lý do, lưu trong `changes`, báo cả phòng) rồi chốt lại.
 // - Thành viên báo đã đóng; thủ quỹ xác nhận theo SỐ TIỀN THẬT nhận được thì tiền mới vào quỹ.
 // - Đóng dư / đóng thiếu tự chuyển sang tháng sau (tính từ các kỳ trước, không lưu riêng).
 

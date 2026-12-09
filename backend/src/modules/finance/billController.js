@@ -186,9 +186,22 @@ export async function carryBefore(roomId, period) {
 export async function getOrCreateBill(roomId, period) {
   const existing = await Bill.findOne({ room: roomId, period });
   if (existing) return existing;
+  const draft = await draftBill(roomId, period);
+  try {
+    return await Bill.create(draft.toObject());
+  } catch (err) {
+    if (err?.code === 11000) return Bill.findOne({ room: roomId, period }); // hai người mở cùng lúc
+    throw err;
+  }
+}
 
+// Kỳ chưa có trong dữ liệu: dựng sẵn (CHƯA lưu). Xem trước tháng xa không tạo kỳ rỗng,
+// và các tháng ở giữa chưa có thì vẫn chép "lặp lại hàng tháng" qua từng tháng (tối đa 24 tháng).
+async function draftBill(roomId, period, depth = 0) {
   // "Lặp lại hàng tháng": chép lịch, cách chia và các khoản đóng từ kỳ trước (chưa chốt)
-  const prev = await Bill.findOne({ room: roomId, period: shiftPeriod(period, -1) });
+  const prevPeriod = shiftPeriod(period, -1);
+  let prev = await Bill.findOne({ room: roomId, period: prevPeriod });
+  if (!prev && prevPeriod >= currentPeriod() && depth < 24) prev = await draftBill(roomId, prevPeriod, depth + 1);
   const defaults = {
     dueDate: `${period}-10`,
     reminders: [7, 3, 1, 0],
@@ -210,12 +223,7 @@ export async function getOrCreateBill(roomId, period) {
       items: rentItems(prev).map((i) => ({ name: i.name, amount: i.variable ? 0 : i.amount, perPerson: i.perPerson, variable: Boolean(i.variable) })),
     });
   }
-  try {
-    return await Bill.create({ room: roomId, period, ...defaults });
-  } catch (err) {
-    if (err?.code === 11000) return Bill.findOne({ room: roomId, period }); // hai người mở cùng lúc
-    throw err;
-  }
+  return new Bill({ room: roomId, period, ...defaults });
 }
 
 // Trạng thái từng dòng (nợ cũ + từng khoản) theo thứ tự: tiền đã xác nhận trả trước, rồi tiền đang chờ
@@ -485,6 +493,8 @@ async function buildView(bill, viewer) {
     closed,
     closedAt: closed ? bill.closedAt : null,
     closedBy: closed ? current.find((m) => same(m._id, bill.closedBy))?.fullName || "Thủ quỹ" : "",
+    // Đã chốt mà chưa ai đóng tiền: thủ quỹ được mở lại để sửa
+    canReopen: closed && canReopen(bill),
     // Lần đóng theo cách cũ chưa được tính vào khoản nào (VD đặt khoản mới trước khi chuyển kỳ cũ)
     oldFeesMissing: bill.usesItems ? oldFees(bill).missing : [],
     changes: (bill.changes || [])
@@ -595,12 +605,23 @@ function readReason(req, res, bill) {
   return reason;
 }
 
+// Kỳ đã chốt bị khóa. Chỉ mở lại được khi chưa ai báo / đóng tiền và chưa trả chủ nhà.
+const LOCKED = "Tiền nhà kỳ này đã chốt nên không sửa được nữa";
+const hasPaid = (bill) => (bill.payments || []).some((p) => p.status !== "REJECTED");
+const canReopen = (bill) => Boolean(bill.closedAt) && bill.usesItems && !hasPaid(bill) && !bill.landlord?.expense;
+function lockedMessage(bill) {
+  return canReopen(bill) ? `${LOCKED}. Chưa ai đóng tiền: bấm "Mở lại để sửa" rồi chốt lại` : `${LOCKED} (đã có người đóng tiền)`;
+}
+
 // GET /api/finance/bills?period=YYYY-MM -> { bill }
 export async function getBill(req, res) {
   if (!requireRoom(req, res)) return;
   const period = readPeriod(req, res);
   if (!period) return;
-  const bill = await getOrCreateBill(req.user.roomJoined, period);
+  // Chỉ lưu kỳ hiện tại; tháng khác chưa có thì chỉ dựng để xem (thủ quỹ sửa / chốt mới lưu)
+  const bill = period === currentPeriod()
+    ? await getOrCreateBill(req.user.roomJoined, period)
+    : (await Bill.findOne({ room: req.user.roomJoined, period })) || (await draftBill(req.user.roomJoined, period));
   return res.json({ bill: await buildView(bill, req.user) });
 }
 
@@ -632,6 +653,11 @@ export async function saveItems(req, res) {
   const bill = await getOrCreateBill(req.user.roomJoined, period);
   const reason = readReason(req, res, bill);
   if (reason === null) return;
+  // Đã chốt: chỉ còn được thêm ảnh phiếu thu / đánh dấu khoản thay đổi theo tháng, không đổi số tiền
+  if (bill.closedAt) {
+    const key = (list) => JSON.stringify(list.map((i) => [i.name.toLowerCase(), i.amount, Boolean(i.perPerson)]).sort());
+    if (key(items) !== key(rentItems(bill))) return res.status(409).json({ message: lockedMessage(bill) });
+  }
 
   // Ảnh phiếu thu của chủ nhà (tùy chọn): lưu kèm kỳ để cả phòng đối chiếu
   const img = req.body?.receiptImage ? String(req.body.receiptImage) : "";
@@ -754,6 +780,7 @@ export async function saveSplit(req, res) {
 
   const splitMode = req.body?.splitMode === "manual" ? "manual" : "equal";
   const bill = await getOrCreateBill(req.user.roomJoined, period);
+  if (bill.closedAt) return res.status(409).json({ message: lockedMessage(bill) });
   const reason = readReason(req, res, bill);
   if (reason === null) return;
   const before = bill.closedAt ? await buildView(bill, req.user) : null;
@@ -851,6 +878,45 @@ export async function closeBill(req, res) {
     });
   }
   return res.json({ bill: after });
+}
+
+// POST /api/finance/bills/:period/reopen { reason } -> { bill }
+// Thủ quỹ mở lại kỳ đã chốt để sửa tiền nhà. Chỉ được khi chưa ai báo / đóng tiền và chưa trả chủ nhà.
+export async function reopenBill(req, res) {
+  if (!requireRoom(req, res, true)) return;
+  const period = readPeriod(req, res);
+  if (!period) return;
+  const reason = String(req.body?.reason ?? "").trim().slice(0, 200);
+  if (!reason) return res.status(400).json({ message: "Hãy ghi lý do mở lại để cả phòng biết" });
+
+  const bill = await getOrCreateBill(req.user.roomJoined, period);
+  if (!bill.closedAt) return res.status(409).json({ message: "Kỳ này chưa chốt, cứ sửa bình thường" });
+  if (!canReopen(bill)) return res.status(409).json({ message: `${LOCKED}: đã có người đóng tiền hoặc đã trả chủ nhà` });
+
+  // Một lệnh có điều kiện: ai vừa báo đóng tiền cùng lúc thì không mở lại được
+  const updated = await Bill.findOneAndUpdate(
+    {
+      _id: bill._id,
+      closedAt: { $ne: null },
+      "payments.status": { $nin: ["PENDING", "CONFIRMED"] },
+      $or: [{ "landlord.expense": null }, { "landlord.expense": { $exists: false } }],
+    },
+    {
+      $set: { closedAt: null, closedBy: null, snapshot: { members: [] }, remindersSent: [] },
+      $push: { changes: { by: req.user._id, byName: req.user.fullName, reason, from: sum(rentItems(bill), (i) => i.amount), to: sum(rentItems(bill), (i) => i.amount), summary: "Mở lại để sửa tiền nhà" } },
+    },
+    { returnDocument: "after" },
+  );
+  if (!updated) return res.status(409).json({ message: `${LOCKED}: vừa có người đóng tiền` });
+
+  await notifyRoom(bill.room, {
+    type: "FUND",
+    message: `Thủ quỹ ${req.user.fullName} đã mở lại tiền nhà ${periodLabel(period)} để sửa (${reason}). Chờ thủ quỹ gửi lại số tiền rồi hãy đóng`,
+    self: `Bạn đã mở lại tiền nhà ${periodLabel(period)} để sửa`,
+    link: "/thanh-toan",
+    actor: req.user._id,
+  });
+  return res.json({ bill: await buildView(updated, req.user) });
 }
 
 // ======================================================================
@@ -1065,7 +1131,12 @@ export async function createPayment(req, res) {
   const period = readPeriod(req, res);
   if (!period) return;
 
-  const bill = await getOrCreateBill(user.roomJoined, period);
+  // Chỉ đóng cho kỳ hiện tại, hoặc kỳ khác đã có trong dữ liệu (kỳ tương lai thì phải đã chốt)
+  const found = await Bill.findOne({ room: user.roomJoined, period });
+  if (period !== currentPeriod() && (!found || (period > currentPeriod() && !found.closedAt))) {
+    return res.status(400).json({ message: "Kỳ này chưa có khoản nào cần đóng" });
+  }
+  const bill = found || (await getOrCreateBill(user.roomJoined, period));
   const view = await buildView(bill, user);
   if (!view.members.some((m) => m.isMe)) return res.status(403).json({ message: "Bạn không có trong kỳ thanh toán này" });
 
@@ -1092,7 +1163,17 @@ export async function createPayment(req, res) {
     resolvedAt: isTreasurer ? new Date() : null,
     resolvedBy: isTreasurer ? user._id : null,
   };
-  await Bill.updateOne({ _id: bill._id }, { $push: { payments: payment } });
+  // Mỗi người chỉ có MỘT lần báo đang chờ: bấm hai lần / mạng chậm bấm lại không thành hai khoản
+  const pushed = await Bill.updateOne(
+    { _id: bill._id, ...(isTreasurer ? {} : { payments: { $not: { $elemMatch: { user: user._id, status: "PENDING" } } } }) },
+    { $push: { payments: payment } },
+  );
+  if (!pushed.modifiedCount) {
+    const waiting = bill.payments.find((p) => same(p.user, user._id) && p.status === "PENDING");
+    return res.status(409).json({
+      message: `Bạn đã báo đóng${waiting ? ` ${vnd(waiting.amount)}` : ""}, đang chờ thủ quỹ xác nhận. Thủ quỹ xử lý xong mới báo thêm được`,
+    });
+  }
 
   if (isTreasurer) {
     await creditFund(bill, payment, source, user);
@@ -1291,6 +1372,8 @@ export async function saveFundCredit(req, res) {
   const bill = await getOrCreateBill(req.user.roomJoined, period);
   if (!bill.usesItems) return res.status(400).json({ message: "Kỳ cũ chưa chuyển sang cách mới, hãy gộp kỳ trước" });
   if (await landlordView(bill)) return res.status(409).json({ message: "Kỳ này đã trả chủ nhà rồi, không trừ thêm được" });
+  // Trừ quỹ dư làm đổi số mỗi người phải đóng: đã chốt thì khóa như các khoản tiền nhà
+  if (bill.closedAt) return res.status(409).json({ message: lockedMessage(bill) });
   const shared = sum(rentItems(bill).filter((i) => !i.perPerson), (i) => i.amount);
   if (amount > shared) {
     return res.status(400).json({ message: `Chỉ trừ được tối đa bằng phần tiền nhà chung (${vnd(shared)})` });
@@ -1304,18 +1387,7 @@ export async function saveFundCredit(req, res) {
   }
   if (amount === current) return res.json({ bill: await buildView(bill, req.user) });
 
-  const before = await buildView(bill, req.user);
   bill.fundCredit = { amount, at: new Date(), byName: req.user.fullName };
-  if (bill.closedAt) {
-    bill.changes.push({
-      by: req.user._id,
-      byName: req.user.fullName,
-      reason: amount ? "Dùng quỹ dư trừ tiền nhà" : "Bỏ trừ quỹ dư vào tiền nhà",
-      from: before.rentTotal - current,
-      to: before.rentTotal - amount,
-      summary: amount ? `Trừ ${vnd(amount)} từ quỹ dư vào tiền nhà` : `Bỏ trừ ${vnd(current)} quỹ dư`,
-    });
-  }
   await bill.save();
   const fresh = await buildView(bill, req.user);
   const per = fresh.members.length ? Math.round(amount / fresh.members.length) : 0;
@@ -1408,6 +1480,7 @@ export async function payLandlord(req, res) {
 
   const bill = await Bill.findOne({ room: user.roomJoined, period });
   if (!bill?.usesItems || !rentItems(bill).length) return res.status(400).json({ message: "Kỳ này chưa có khoản tiền nhà nào" });
+  if (!bill.closedAt) return res.status(400).json({ message: "Hãy chốt và gửi tiền nhà kỳ này trước khi ghi trả chủ nhà" });
   if (await landlordView(bill)) return res.status(409).json({ message: "Kỳ này đã ghi trả chủ nhà rồi" });
 
   const title = `Trả chủ nhà tiền nhà ${periodLabel(period)}`.slice(0, 100);

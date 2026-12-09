@@ -302,6 +302,11 @@ export async function updateDuty(req, res) {
     duty.assignee = body.assigneeId;
   }
 
+  // Dời việc đã xong sang ngày sau hôm nay: thành chưa làm
+  if (duty.isModified("date") && duty.status === "DONE" && duty.date > todayVN()) {
+    duty.status = "TODO";
+    duty.doneAt = null;
+  }
   const reassigned = duty.isModified("assignee");
   // Đổi người / ngày / giờ thì nhắc lại theo lịch mới
   if (reassigned || duty.isModified("date") || duty.isModified("from") || duty.isModified("to")) {
@@ -349,8 +354,12 @@ export async function updateDutyStatus(req, res) {
       .json({ message: "Chỉ người được giao hoặc thủ quỹ mới đổi được trạng thái" });
   }
 
+  // Chưa tới ngày thì chưa thể "đã làm xong"
+  if (status === "DONE" && duty.date > todayVN()) {
+    return res.status(400).json({ message: `Chưa tới ngày ${dm(duty.date)}, tới ngày đó mới đánh dấu xong được` });
+  }
   const changed = duty.status !== status;
-  duty.doneAt = status === "DONE" ? new Date() : null;
+  if (changed) duty.doneAt = status === "DONE" ? new Date() : null;
   duty.status = status;
   await duty.save();
 
