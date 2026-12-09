@@ -365,7 +365,7 @@ export default function ChiTieu() {
         if (!active) return;
         setExpenses(e.expenses);
         setIncomes(inc.incomes);
-        setFund({ cash: 0, account: f.fundBalance ?? 0 }); // một quỹ
+        setFund({ cash: 0, account: f.fundBalance ?? 0, living: f.breakdown?.balance ?? null }); // một quỹ
         setRoomCategories(c.categories);
         setError("");
       })
@@ -1961,6 +1961,10 @@ function ReviewForm({ draft, setDraft, fund, categories = CATEGORIES, editing, i
   const source = !isTreasurer && !editing ? "MEMBER" : draft.source === "MEMBER" ? "MEMBER" : "ACCOUNT";
   // Trả trước không trừ quỹ nên không giới hạn theo số dư
   const available = source === "MEMBER" ? Infinity : availableOf(source);
+  // Quỹ sinh hoạt còn (phần quỹ không phải tiền nhà / tiền giữ hộ). Chi vượt thì vẫn cho lưu nhưng nhắc trước
+  const livingLeft = fund.living == null ? null : fund.living + refund;
+  const overLiving =
+    source !== "MEMBER" && livingLeft !== null && total > 0 && total <= available && total > livingLeft && mainCat !== "Tiền nhà";
   // Khi sửa: không đổi qua lại giữa trả trước và tiền quỹ (máy chủ cũng chặn)
   const sourceChoices = editing
     ? editing.source === "MEMBER" ? ["MEMBER"] : ["ACCOUNT"]
@@ -2246,6 +2250,12 @@ function ReviewForm({ draft, setDraft, fund, categories = CATEGORIES, editing, i
 
         {total > available && (
           <div className="ct-warn"><I name="alert" size={16} /> Quỹ chỉ còn {formatVND(available)}. Nếu bạn ứng tiền riêng ra trả, hãy chọn "Tôi trả trước".</div>
+        )}
+        {overLiving && (
+          <div className="ct-warn">
+            <I name="alert" size={16} />{" "}
+            {livingLeft > 0 ? `Quỹ sinh hoạt chỉ còn ${formatVND(livingLeft)}.` : "Quỹ sinh hoạt đã hết."} Khoản này sẽ lấn sang tiền nhà hoặc tiền giữ hộ thành viên, nên gọi góp thêm.
+          </div>
         )}
         {error && <div className="ct-error"><I name="alert" size={16} /> {error}</div>}
       </div>
