@@ -198,7 +198,7 @@ export default function CommonFund() {
             {isTreasurer ? (
               <div className="fn-actions fn-actions--split">
                 <button className="fn-link" type="button" onClick={() => setDialog("alert")}>Nhắc khi dưới {formatVND(bd.alertAt ?? 100_000)}</button>
-                <button className={`fn-btn ${livingState === "ok" ? "fn-btn--ghost" : "fn-btn--primary"}`} type="button" onClick={() => setDialog("topup")}>
+                <button className={`fn-btn ${livingState === "ok" ? "fn-btn--call" : "fn-btn--primary"}`} type="button" onClick={() => setDialog("topup")}>
                   + Gọi góp
                 </button>
               </div>
@@ -320,6 +320,8 @@ function HistoryCard({ reload, transactions }) {
   const value = (p) => p.balance ?? p.account ?? 0;
   const max = Math.max(1, ...points.map(value));
   const recent = transactions.filter((t) => !t.voided && t.kind !== "TRANSFER").slice(0, 6);
+  // Phòng mới: chưa có đồng nào vào / ra quỹ thì khỏi vẽ cột rỗng
+  const empty = history !== null && recent.length === 0 && points.every((p) => !value(p));
 
   return (
     <section className="fn-card">
@@ -328,7 +330,7 @@ function HistoryCard({ reload, transactions }) {
           <h3>Biến động quỹ</h3>
           <p>Số dư quỹ theo thời gian</p>
         </div>
-        <div className="fn-seg" role="group" aria-label="Khoảng thời gian">
+        {!empty && <div className="fn-seg" role="group" aria-label="Khoảng thời gian">
           {[
             ["week", "Tuần"],
             ["month", "Tháng"],
@@ -337,21 +339,27 @@ function HistoryCard({ reload, transactions }) {
               {l}
             </button>
           ))}
-        </div>
+        </div>}
       </header>
-      {history?.periods?.length > 0 && (
+      {empty && (
+        <div className="fn-history-empty">
+          <strong>Chưa có dữ liệu</strong>
+          <p className="fn-hint">Khi có người đóng tiền hay quỹ chi khoản nào, số dư theo từng tuần, từng tháng sẽ hiện ở đây.</p>
+        </div>
+      )}
+      {!empty && history?.periods?.length > 0 && (
         <select className="fn-select" aria-label="Chọn khoảng" value={history.period?.id || ""} onChange={(e) => setPeriodId(e.target.value)}>
           {history.periods.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
         </select>
       )}
-      <div className="fn-bars" role="img" aria-label={points.map((p) => `${p.label}: ${formatVND(value(p))}`).join("; ")}>
+      {!empty && <div className="fn-bars" role="img" aria-label={points.map((p) => `${p.label}: ${formatVND(value(p))}`).join("; ")}>
         {points.map((p) => (
           <div key={p.label} className="fn-bar" title={`${p.label}: ${formatVND(value(p))}`}>
             <i style={{ height: `${Math.max(value(p) > 0 ? 3 : 0, (value(p) / max) * 100)}%` }} />
             <small>{p.label}</small>
           </div>
         ))}
-      </div>
+      </div>}
 
       {recent.length > 0 && (
         <>

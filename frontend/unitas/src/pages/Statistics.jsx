@@ -527,7 +527,7 @@ function CashflowCard({ cashflow, ledger }) {
         </p>
       )}
       <div className={`st-ledger${ledger?.ok ? " is-ok" : " is-bad"}`} role="status">
-        <strong>{ledger?.ok ? "✓ Sổ sách khớp" : "⚠ Sổ sách bị lệch"}</strong>
+        <strong>{ledger?.ok ? "✓ Sổ sách khớp" : "Sổ sách bị lệch"}</strong>
         <span>
           {ledger?.ok
             ? "Tổng mọi giao dịch từ trước tới nay đúng bằng số dư quỹ."

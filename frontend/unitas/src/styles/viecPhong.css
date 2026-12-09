@@ -365,13 +365,13 @@
   min-width: 0;
   padding: 16px 18px;
   border: 1px solid var(--db-line);
-  border-radius: 15px;
+  border-radius: 12px;
   background: var(--db-card);
 }
 
 .vp-stat--main {
   border-color: color-mix(in srgb, var(--vp-duty) 45%, var(--db-line));
-  background: linear-gradient(135deg, color-mix(in srgb, var(--vp-duty) 12%, var(--db-card)), var(--db-card) 70%);
+  background: var(--db-card);
 }
 
 .vp-stat-label {

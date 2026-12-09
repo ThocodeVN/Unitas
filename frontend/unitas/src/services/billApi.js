@@ -49,6 +49,10 @@ export const rejectPayment = (period, paymentId, note) =>
 export const closeBill = (period) =>
   request("POST", `/finance/bills/${period}/close`, null, "Không chốt được kỳ");
 
+// Thủ quỹ mở lại kỳ đã chốt để sửa (chỉ khi chưa ai đóng tiền): { reason }
+export const reopenBill = (period, reason) =>
+  request("POST", `/finance/bills/${period}/reopen`, { reason }, "Không mở lại được kỳ");
+
 // Thủ quỹ đặt / điều chỉnh khoản cần đóng: { items: [{ name, amount, perPerson }], reason? }
 // Kỳ đã chốt thì reason bắt buộc (được ghi lịch sử và báo cả phòng)
 export const saveItems = (period, payload) =>

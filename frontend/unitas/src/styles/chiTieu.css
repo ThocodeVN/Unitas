@@ -95,7 +95,7 @@
   gap: 6px;
   padding: 16px 18px;
   border: 1px solid var(--db-line);
-  border-radius: 16px;
+  border-radius: 12px;
   background: var(--db-card);
 }
 
@@ -105,7 +105,7 @@
 }
 
 .ct-stat--main {
-  background: linear-gradient(135deg, rgb(245 184 0 / 16%), transparent 70%), var(--db-card);
+  background: var(--db-card);
 }
 
 .ct-stat .ct-stat-big {
@@ -310,6 +310,11 @@
   text-transform: uppercase;
 }
 
+/* số tiền trong dòng ngày: giữ chữ "đ" thường */
+.ct-day-head > :last-child {
+  text-transform: none;
+}
+
 .ct-row {
   display: flex;
   width: 100%;
@@ -368,8 +373,8 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 3px 8px;
-  border-radius: 999px;
+  padding: 3px 7px;
+  border-radius: 5px;
   background: var(--db-field);
   color: var(--db-muted);
   font-size: 11.5px;
@@ -496,6 +501,17 @@
 .ct-cats-main b { font-size: 13px; }
 .ct-cats-main small { color: var(--db-muted); font-size: 11.5px; }
 .ct-cats strong { font-size: 13px; font-variant-numeric: tabular-nums; }
+
+/* Hạn mức: thanh đã dùng, đỏ khi vượt; nút bút chì sửa hạn mức (thủ quỹ) */
+.ct-cats li { display: flex; align-items: center; gap: 2px; }
+.ct-cats li > button:first-child { flex: 1; min-width: 0; }
+.ct-cats .ct-cats-edit { width: 36px; height: 36px; flex: none; justify-content: center; padding: 0; color: var(--db-muted); }
+.ct-cats-meter { display: block; height: 4px; margin-top: 5px; overflow: hidden; border-radius: 999px; background: var(--db-field); }
+.ct-cats-meter i { display: block; height: 100%; border-radius: inherit; background: #4fbf92; }
+.ct-cats li.is-over .ct-cats-meter i { background: #e5484d; }
+.ct-cats li.is-over small,
+.ct-cats li.is-over strong { color: #e5484d; font-weight: 700; }
+.ct-cats-note { margin: 10px 0 0; }
 
 .ct-muted { color: var(--db-muted); font-size: 12.5px; }
 
@@ -1108,7 +1124,7 @@
   background: var(--db-gold);
   color: #111;
   cursor: pointer;
-  box-shadow: 0 10px 30px rgb(245 184 0 / 35%);
+  box-shadow: none;
 }
 
 .ct-mic.on { background: var(--ct-red); color: #fff; box-shadow: 0 10px 30px rgb(239 68 68 / 40%); }
@@ -1553,7 +1569,7 @@
   border-radius: 999px;
   background: var(--db-gold);
   color: #111;
-  box-shadow: 0 10px 28px rgb(245 184 0 / 45%), 0 2px 6px rgb(0 0 0 / 20%);
+  box-shadow: 0 4px 12px rgb(0 0 0 / 18%);
   cursor: pointer;
   transition: transform 0.2s;
 }
@@ -1732,7 +1748,7 @@
   font-size: 14px;
   font-weight: 700;
   cursor: pointer;
-  box-shadow: 0 6px 18px rgb(245 184 0 / 25%);
+  box-shadow: none;
   transition: background 0.15s, transform 0.15s;
 }
 
@@ -1948,7 +1964,7 @@
     grid-column: 1 / -1;
     padding: 15px 16px 13px;
     border-bottom: 1px solid var(--db-line);
-    background: linear-gradient(135deg, rgb(245 184 0 / 16%), transparent 70%);
+    background: none;
   }
 
   .ct-stat:nth-child(n + 3) {

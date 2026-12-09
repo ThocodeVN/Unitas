@@ -332,7 +332,7 @@ export default function ChiTieu() {
   const [typeFilter, setTypeFilter] = useState(""); // "" = cả thu và chi | "out" | "in"
   const [filterOpen, setFilterOpen] = useState(false);
   const filterCount = (typeFilter ? 1 : 0) + (sourceFilter ? 1 : 0);
-  const [categoryModalOpen, setCategoryModalOpen] = useState(false);
+  const [categoryModalOpen, setCategoryModalOpen] = useState(false); // true = thêm mới, "tên" = sửa hạn mức danh mục đó
   // Danh mục và hạn mức lưu trên máy chủ theo phòng: cả phòng dùng chung
   const [roomCategories, setRoomCategories] = useState([]);
   const categoryBudgets = useMemo(
@@ -466,7 +466,7 @@ export default function ChiTieu() {
     const { categories: next } = await saveCategory(category, budget);
     setRoomCategories(next);
     setCategoryModalOpen(false);
-    showToast(`Đã lưu danh mục ${category} với hạn mức ${formatVND(budget)}.`);
+    showToast(budget > 0 ? `Đã lưu hạn mức ${category}: ${formatVND(budget)} / tháng.` : isTreasurer && categoryBudgets[category] ? `Đã bỏ hạn mức ${category}.` : `Đã lưu danh mục ${category}.`);
   };
 
   return (
@@ -653,27 +653,45 @@ export default function ChiTieu() {
                 ))}
               </div>
               <ul className="ct-cats">
-                {categories.map((c) => (
-                  <li key={c.category}>
-                    <button type="button" className={catFilter === c.category ? "on" : ""} onClick={() => setCatFilter(catFilter === c.category ? "" : c.category)}>
-                      <CatIcon category={c.category} size={32} />
-                      <span className="ct-cats-main">
-                        <b>{c.category}</b>
-                        <small>
-                          {c.count ? `${c.count} khoản · ${total ? Math.round((c.amount / total) * 100) : 0}%` : "Chưa có khoản chi"}
-                          {Number(c.budget) > 0 && ` · Hạn mức ${formatVND(c.budget)}`}
-                        </small>
-                      </span>
-                      <strong>{formatVND(c.amount)}</strong>
-                    </button>
-                  </li>
-                ))}
+                {categories.map((c) => {
+                  const budget = Number(c.budget) || 0;
+                  const over = budget > 0 && c.amount > budget;
+                  return (
+                    <li key={c.category} className={over ? "is-over" : ""}>
+                      <button type="button" className={catFilter === c.category ? "on" : ""} onClick={() => setCatFilter(catFilter === c.category ? "" : c.category)}>
+                        <CatIcon category={c.category} size={32} />
+                        <span className="ct-cats-main">
+                          <b>{c.category}</b>
+                          <small>
+                            {over
+                              ? `Vượt ${formatVND(c.amount - budget)} · hạn mức ${formatVND(budget)}`
+                              : budget > 0
+                                ? `Hạn mức ${formatVND(budget)} · còn ${formatVND(budget - c.amount)}`
+                                : c.count ? `${c.count} khoản · ${total ? Math.round((c.amount / total) * 100) : 0}%` : "Chưa có khoản chi"}
+                          </small>
+                          {budget > 0 && (
+                            <span className="ct-cats-meter" aria-hidden="true">
+                              <i style={{ width: `${Math.min(100, (c.amount / budget) * 100)}%` }} />
+                            </span>
+                          )}
+                        </span>
+                        <strong>{formatVND(c.amount)}</strong>
+                      </button>
+                      {isTreasurer && (
+                        <button type="button" className="ct-cats-edit" aria-label={`Sửa hạn mức ${c.category}`} title="Sửa hạn mức" onClick={() => setCategoryModalOpen(c.category)}>
+                          <I name="pencil" size={15} />
+                        </button>
+                      )}
+                    </li>
+                  );
+                })}
               </ul>
             </>
           )}
           <button className="ct-add-category" type="button" onClick={() => setCategoryModalOpen(true)}>
-            <I name="plus" size={16} /> Thêm danh mục
+            <I name="plus" size={16} /> {isTreasurer ? "Thêm danh mục / hạn mức" : "Thêm danh mục"}
           </button>
+          {!isTreasurer && <p className="ct-muted ct-cats-note">Thủ quỹ đặt hạn mức chi. Chi vượt thì cả phòng được báo.</p>}
         </aside>
       </div>
 
@@ -731,6 +749,8 @@ export default function ChiTieu() {
         <CategoryModal
           suggestions={[...new Set([...CATEGORY_SUGGESTIONS, ...Object.keys(categoryBudgets)])]}
           budgets={categoryBudgets}
+          canBudget={isTreasurer}
+          initial={typeof categoryModalOpen === "string" ? categoryModalOpen : ""}
           onClose={() => setCategoryModalOpen(false)}
           onSave={saveCategoryBudget}
         />
@@ -816,9 +836,11 @@ function AddButton({ onClick, isTreasurer }) {
   );
 }
 
-function CategoryModal({ suggestions, budgets, onClose, onSave }) {
-  const [name, setName] = useState("");
-  const [limit, setLimit] = useState(0);
+// canBudget: chỉ thủ quỹ đặt / sửa hạn mức. initial: tên danh mục đang sửa hạn mức
+function CategoryModal({ suggestions, budgets, canBudget, initial = "", onClose, onSave }) {
+  const [name, setName] = useState(initial);
+  const [limit, setLimit] = useState(() => Number(budgets[initial]) || 0);
+  const editing = Boolean(initial);
   const [error, setError] = useState("");
   useEscape(onClose);
 
@@ -832,13 +854,14 @@ function CategoryModal({ suggestions, budgets, onClose, onSave }) {
   const submit = async (event) => {
     event.preventDefault();
     const category = name.trim().replace(/\s+/g, " ");
-    const amount = Number(limit);
+    // Thành viên không đổi hạn mức: gửi lại đúng mức đang có
+    const amount = canBudget ? Number(limit) || 0 : Number(budgets[category]) || 0;
     if (!category) {
       setError("Nhập tên danh mục trước khi lưu.");
       return;
     }
-    if (!Number.isSafeInteger(amount) || amount <= 0) {
-      setError("Hạn mức phải lớn hơn 0.");
+    if (!Number.isSafeInteger(amount) || amount < 0) {
+      setError("Hạn mức không hợp lệ.");
       return;
     }
     setBusy(true);
@@ -856,13 +879,14 @@ function CategoryModal({ suggestions, budgets, onClose, onSave }) {
         <header className="ct-category-head">
           <span className="ct-category-icon"><I name="box" size={19} /></span>
           <div>
-            <h3 id="ct-category-title">Thêm danh mục</h3>
-            <p>Tạo danh mục và đặt hạn mức chi hàng tháng.</p>
+            <h3 id="ct-category-title">{editing ? `Hạn mức ${initial}` : "Thêm danh mục"}</h3>
+            <p>{!canBudget ? "Thủ quỹ sẽ đặt hạn mức chi cho danh mục." : editing ? "Chi vượt hạn mức trong tháng thì cả phòng được báo." : "Tạo danh mục và đặt hạn mức chi hàng tháng."}</p>
           </div>
           <button className="ct-icon-btn" type="button" aria-label="Đóng" onClick={onClose}><I name="close" /></button>
         </header>
 
         <form className="ct-category-form" onSubmit={submit}>
+          {!editing && (<>
           <div className="ct-category-suggestions">
             <span>Gợi ý danh mục</span>
             <div>
@@ -892,20 +916,23 @@ function CategoryModal({ suggestions, budgets, onClose, onSave }) {
               autoFocus
             />
           </label>
+          </>)}
 
-          <label className="ct-field">
-            <span>Hạn mức hàng tháng</span>
-            <span className="ct-category-money">
-              <MoneyInput className="ct-num" value={limit} onChange={setLimit} placeholder="0" aria-label="Hạn mức hàng tháng" />
-              <b>₫ / tháng</b>
-            </span>
-          </label>
+          {canBudget && (
+            <label className="ct-field">
+              <span>Hạn mức hàng tháng <small>· để 0 nếu không cần hạn mức</small></span>
+              <span className="ct-category-money">
+                <MoneyInput className="ct-num" value={limit} onChange={setLimit} placeholder="0" aria-label="Hạn mức hàng tháng" autoFocus={editing} />
+                <b>đ / tháng</b>
+              </span>
+            </label>
+          )}
 
           {error && <div className="ct-error" role="alert"><I name="alert" size={16} /> {error}</div>}
 
           <footer className="ct-category-foot">
             <button className="ct-category-cancel" type="button" onClick={onClose}>Hủy</button>
-            <button className="db-btn db-btn--sm" type="submit" disabled={busy}>{busy ? "Đang lưu…" : "Lưu danh mục"}</button>
+            <button className="db-btn db-btn--sm" type="submit" disabled={busy}>{busy ? "Đang lưu…" : editing ? "Lưu hạn mức" : "Lưu danh mục"}</button>
           </footer>
         </form>
       </section>

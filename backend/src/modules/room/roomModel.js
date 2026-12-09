@@ -36,6 +36,16 @@ const roomSchema = new mongoose.Schema({
       budget: { type: Number, min: 0, default: 0 },
     },
   ],
+  // Đã báo cả phòng "chi vượt hạn mức" cho danh mục nào, tháng nào, ở mức nào (mỗi lần chỉ báo một lần).
+  // Thủ quỹ đổi hạn mức mà vẫn vượt thì báo lại theo mức mới.
+  budgetAlerts: [
+    {
+      _id: false,
+      category: { type: String, required: true },
+      month: { type: String, required: true }, // YYYY-MM theo giờ Việt Nam
+      budget: { type: Number, required: true },
+    },
+  ],
   transactionHistory: [
     { type: mongoose.Schema.Types.ObjectId, ref: "Transaction" },
   ],
