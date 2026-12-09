@@ -124,7 +124,9 @@ function sendSignupCode(email, fullName, code) {
   return sendEmail({
     to: email,
     subject: `${code} là mã xác nhận Unitas của bạn`,
-    text: `Chào ${fullName},\n\nMã xác nhận email của bạn là: ${code}\nMã có hiệu lực trong 10 phút.\n\nNếu bạn không đăng ký Unitas, hãy bỏ qua thư này.`,
+    text: `Chào ${fullName},\n\nMã xác nhận email của bạn là: ${code}\nMã có hiệu lực trong 10 phút.\n\nNếu bạn không đăng ký Unitas, hãy bỏ qua thư này.
+
+Cần hỗ trợ hoặc muốn xóa tài khoản? Cứ trả lời thư này.`,
     html: renderEmail({
       preheader: `Mã xác nhận của bạn là ${code}, có hiệu lực 10 phút.`,
       title: "Xác nhận email của bạn",
@@ -274,7 +276,9 @@ export const forgotPassword = async (req, res) => {
       await sendEmail({
         to: user.email,
         subject: "Đặt lại mật khẩu Unitas",
-        text: `Chào ${user.fullName},\n\nBạn vừa yêu cầu đặt lại mật khẩu Unitas. Mở liên kết sau trong vòng 15 phút:\n${link}\n\nNếu không phải bạn, hãy bỏ qua email này. Mật khẩu hiện tại vẫn giữ nguyên.`,
+        text: `Chào ${user.fullName},\n\nBạn vừa yêu cầu đặt lại mật khẩu Unitas. Mở liên kết sau trong vòng 15 phút:\n${link}\n\nNếu không phải bạn, hãy bỏ qua email này. Mật khẩu hiện tại vẫn giữ nguyên.
+
+Cần hỗ trợ hoặc muốn xóa tài khoản? Cứ trả lời thư này.`,
         html: renderEmail({
           preheader: "Liên kết đặt lại mật khẩu, có hiệu lực trong 15 phút.",
           title: "Đặt lại mật khẩu",
