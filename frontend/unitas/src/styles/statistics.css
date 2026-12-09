@@ -1277,3 +1277,174 @@
   .st-mc-diff.is-down { color: #6ac395; }
   .st-mc-swap { color: #f3f3ef; }
 }
+
+/* ---------- Tình hình đóng tiền ---------- */
+.st-col-rank {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 14px;
+  padding: 0;
+  list-style: none;
+}
+
+.st-col-rank li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border: 1px solid var(--st-line);
+  border-radius: 999px;
+  font-size: 13px;
+}
+
+.st-col-rank b { font-weight: 700; }
+.st-col-rank .is-ok, .st-col-tags .is-ok, .st-col-pill.is-ok { color: var(--c-ok-ink, #17744c); }
+.st-col-rank .is-warn, .st-col-tags .is-warn, .st-col-pill.is-warn { color: var(--c-warn-ink, #9a4d0c); }
+.st-col-rank .is-bad, .st-col-tags .is-bad, .st-col-pill.is-bad { color: var(--c-bad-ink, #b4232a); }
+.st-col-tags .is-muted, .st-col-pill.is-muted { color: var(--db-muted); }
+
+.st-col-months { display: grid; gap: 10px; }
+
+.st-col-month {
+  border: 1px solid var(--st-line);
+  border-radius: 12px;
+  background: var(--db-field, transparent);
+}
+
+.st-col-month summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px 12px;
+  padding: 14px 16px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.st-col-month summary::-webkit-details-marker { display: none; }
+
+.st-col-title, .st-col-sum { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.st-col-title strong { font-size: 15px; }
+.st-col-title small, .st-col-sum small { color: var(--db-muted); font-size: 12.5px; }
+.st-col-sum { justify-content: flex-end; font-variant-numeric: tabular-nums; }
+.st-col-sum strong { font-size: 15px; }
+
+.st-col-bar {
+  grid-column: 1 / -1;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--st-line);
+}
+
+.st-col-bar i { display: block; height: 100%; border-radius: inherit; background: var(--c-ok, #22a06b); }
+
+.st-col-tags { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px 12px; }
+.st-col-tags em { font-size: 12.5px; font-style: normal; font-weight: 650; }
+
+.st-col-people {
+  display: grid;
+  margin: 0;
+  padding: 0 16px 8px;
+  list-style: none;
+}
+
+.st-col-people li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  border-top: 1px dashed var(--st-line);
+  font-size: 13.5px;
+}
+
+.st-col-name { overflow: hidden; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
+.st-col-amount { color: var(--db-muted); font-variant-numeric: tabular-nums; text-align: right; }
+
+.st-col-pill {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+@media (max-width: 600px) {
+  .st-col-month summary { grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 12px; }
+  .st-col-sum { justify-content: flex-start; }
+  .st-col-people { padding: 0 12px 6px; }
+  .st-col-people li { grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; }
+  .st-col-amount { grid-column: 1; grid-row: 2; text-align: left; font-size: 12.5px; }
+  .st-col-pill { grid-column: 2; grid-row: 1 / 3; }
+}
+
+/* ---------- Số dư quỹ qua các tháng ---------- */
+.st-fund-card .st-card-heading { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px 16px; }
+.st-fund-change { font-size: 13px; font-weight: 700; white-space: nowrap; }
+.st-fund-change.is-ok { color: var(--c-ok-ink, #17744c); }
+.st-fund-change.is-bad { color: var(--c-bad-ink, #b4232a); }
+
+.st-fund-plot {
+  display: grid;
+  grid-template-columns: repeat(var(--st-column-count), minmax(0, 1fr));
+  gap: 10px;
+  height: 200px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--st-line);
+}
+
+.st-fund-col {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  justify-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.st-fund-val { color: var(--db-muted); font-size: 11.5px; font-weight: 650; white-space: nowrap; }
+.st-fund-col.is-now .st-fund-val { color: var(--db-ink); }
+.st-fund-bar-wrap { display: flex; align-items: flex-end; width: 100%; max-width: 46px; height: 100%; }
+
+.st-fund-bar {
+  display: block;
+  width: 100%;
+  border-radius: 6px 6px 2px 2px;
+  background: color-mix(in srgb, var(--st-gold) 45%, transparent);
+}
+
+.st-fund-col.is-now .st-fund-bar { background: var(--st-gold); }
+.st-fund-bar.is-neg { background: var(--c-bad, #e5484d); }
+.st-fund-col small { color: var(--db-muted); font-size: 12px; }
+
+.st-fund-parts { margin-top: 16px; }
+.st-fund-parts-title { margin: 0 0 8px; color: var(--db-muted); font-size: 13px; }
+
+.st-fund-split {
+  display: flex;
+  gap: 2px;
+  height: 10px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--st-line);
+}
+
+.st-fund-split i, .st-fund-parts li span i { display: block; background: var(--db-muted); }
+.st-fund-split .is-rent, .st-fund-parts li .is-rent { background: var(--st-gold); }
+.st-fund-split .is-owed, .st-fund-parts li .is-owed { background: #5aa6dc; }
+.st-fund-split .is-living, .st-fund-parts li .is-living { background: #5bb98b; }
+
+.st-fund-parts ul { display: grid; gap: 6px; margin: 10px 0 0; padding: 0; list-style: none; }
+.st-fund-parts li { display: flex; justify-content: space-between; gap: 12px; font-size: 13.5px; }
+.st-fund-parts li span { display: flex; align-items: center; gap: 8px; color: var(--db-muted); }
+.st-fund-parts li span i { width: 9px; height: 9px; border-radius: 50%; }
+.st-fund-parts li b { font-variant-numeric: tabular-nums; }
+.st-fund-parts li b.is-bad, .st-fund-warn { color: var(--c-bad-ink, #b4232a); }
+.st-fund-warn { margin: 10px 0 0; font-size: 13px; }
+
+@media (max-width: 600px) {
+  .st-fund-plot { gap: 4px; height: 170px; }
+  .st-fund-val { font-size: 10.5px; }
+}

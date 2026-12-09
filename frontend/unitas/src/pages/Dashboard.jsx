@@ -3,6 +3,7 @@ import { Link, useOutletContext } from "react-router-dom";
 import Avatar from "../components/Avatar";
 import Icon from "../components/Icon";
 import { PayQrDialog } from "../components/BankQr";
+import { PayParts, usePayChoice } from "../components/finance/PayParts";
 import { formatVND } from "../utils/format";
 import { autoPayNote } from "../utils/vietqr";
 import { getDashboardSummary } from "../services/dashboardApi";
@@ -112,7 +113,9 @@ export default function Dashboard() {
   const owing = (bill?.members || []).filter((m) => !m.isMe && (m.state === "due" || m.state === "pending"));
   const weekDays = summary?.myWeek ? Array.from({ length: 7 }, (_, i) => addDays(summary.myWeek.monday, i)) : [];
   const autoPay = Boolean(bill?.autoPay && !isTreasurer);
-  const payNote = bill?.autoPay ? autoPayNote(bill.treasurerBank, bill.payCode, me?.username) : `UNITAS ${summary?.inviteCode || room.inviteCode || ""} ${bill?.period || ""} ${me?.username || ""} ${my?.remaining || 0}`.replace(/\s+/g, " ").trim();
+  // Còn cả tiền nhà và góp sinh hoạt: chọn đóng khoản nào (mặc định cả hai)
+  const choice = usePayChoice(my?.remainingParts, my?.remaining);
+  const payNote = bill?.autoPay ? autoPayNote(bill.treasurerBank, bill.payCode, me?.username, choice.tag) : `UNITAS ${summary?.inviteCode || room.inviteCode || ""} ${bill?.period || ""} ${choice.tag} ${me?.username || ""} ${choice.amount}`.replace(/\s+/g, " ").trim();
 
   const paidDone = (message) => {
     setPayOpen(false);
@@ -125,7 +128,7 @@ export default function Dashboard() {
   const markPaid = async (cash = false) => {
     setPayBusy(true);
     try {
-      const payload = cash ? { amount: my.remaining, source: "CASH", note: "Đưa tiền mặt" } : { amount: my.remaining, source: "ACCOUNT" };
+      const payload = { amount: choice.amount, purpose: choice.purpose, ...(cash ? { source: "CASH", note: "Đưa tiền mặt" } : { source: "ACCOUNT" }) };
       const { auto } = await createPayment(bill.period, payload);
       paidDone(auto ? "Tiền này đã được tự ghi nhận rồi." : isTreasurer ? "Đã ghi nhận bạn đóng tiền vào quỹ." : "Đã báo đóng tiền. Tiền vào quỹ khi thủ quỹ xác nhận.");
     } catch (err) {
@@ -348,9 +351,10 @@ export default function Dashboard() {
           title={`Đóng tiền ${monthLabel}`}
           subtitle={autoPay ? "Quét mã và chuyển khoản, app tự ghi nhận" : "Quét mã để chuyển cho thủ quỹ, rồi bấm báo đã đóng"}
           bank={bill.treasurerBank}
-          amount={my.remaining}
+          amount={choice.amount}
           note={payNote}
           onClose={() => setPayOpen(false)}
+          top={<PayParts choice={choice} monthLabel={monthLabel} disabled={payBusy} />}
         >
           {autoPay && (
             <>

@@ -1,6 +1,6 @@
 import mongoose from "mongoose";
 import Room from "../room/roomModel.js";
-import { billSummary, carryBefore } from "./billController.js";
+import { billSummary, carryBefore, collectionHistory, livingView } from "./billController.js";
 import Expense from "./expenseModel.js";
 import Transaction from "./transactionModel.js";
 import Bill from "./billModel.js";
@@ -127,7 +127,7 @@ async function memberHistory(roomId, monthsList, from, to, currentIds) {
 //   ledger:   tổng mọi giao dịch từ trước tới nay phải đúng bằng số dư quỹ hiện tại
 //             Lệch = có tiền ra/vào mà không có giao dịch.
 //   memberOwed: quỹ đang nợ thành viên (đóng dư + trả trước đã duyệt chưa trả lại), memberOwedCount: số người
-async function cashflowOf(room, month) {
+async function cashflowOf(room, month, monthsList) {
   const txs = await Transaction.find({ room: room._id, voidedAt: null }).select("type amount source kind createdAt").lean();
   const signed = (t) => (t.type === "IN" ? t.amount : -t.amount);
   const from = monthStart(month);
@@ -157,7 +157,25 @@ async function cashflowOf(room, month) {
   const owed = { amount: positives.reduce((s, v) => s + v, 0), count: positives.length };
 
 
+  // Số dư cuối mỗi tháng (đi ngược từ số dư hiện tại, nên vẫn đúng cả khi quỹ có số dư ban đầu không có giao dịch)
+  // + thu / chi trong tháng. Chuyển tiền mặt <-> tài khoản không tính.
+  const fundByMonth = (monthsList || []).map((m) => {
+    const start = monthStart(m);
+    const end = monthStart(shiftMonth(m, 1));
+    let afterEnd = 0;
+    const inMonth = { income: 0, spent: 0 };
+    for (const t of txs) {
+      if (t.createdAt >= end) afterEnd += signed(t);
+      else if (t.createdAt >= start && t.kind !== "TRANSFER") {
+        if (t.type === "IN") inMonth.income += t.amount;
+        else inMonth.spent += t.amount;
+      }
+    }
+    return { month: m, closing: fundNow - afterEnd, ...inMonth };
+  });
+
   return {
+    fundByMonth,
     cashflow: {
       opening,
       ...flow,
@@ -276,7 +294,11 @@ export async function getStats(req, res) {
 
   const income = incomeMap[month]?.amount ?? 0;
   const expense = expenseMap[month]?.amount ?? 0;
-  const { cashflow, ledger } = await cashflowOf(room, month);
+  const [{ cashflow, ledger, fundByMonth }, collection, breakdown] = await Promise.all([
+    cashflowOf(room, month, monthsList),
+    collectionHistory(room._id, monthsList, user),
+    livingView(room._id),
+  ]);
 
 
   return res.json({
@@ -302,6 +324,11 @@ export async function getStats(req, res) {
     })),
     cashflow,
     ledger,
+    // Số dư quỹ cuối mỗi tháng (tháng này: tới hiện tại) và quỹ đang chia thành mấy phần
+    fundByMonth,
+    fundParts: breakdown ? { rentHeld: breakdown.rentHeld, memberOwed: breakdown.memberOwed, living: breakdown.balance } : null,
+    // Tình hình đóng tiền từng tháng: ai đúng hạn / trễ / còn thiếu
+    collectionByMonth: collection,
     // Tiền nhà từng tháng (so sánh điện, nước, phòng...) và đợt góp sinh hoạt
     rent,
     // So với tháng trước theo danh mục chi

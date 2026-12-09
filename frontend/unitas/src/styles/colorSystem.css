@@ -168,6 +168,139 @@
   }
 }
 
+/* Máy tính / máy tính bảng: nút nhanh là các ô bằng nhau (biểu tượng trên, chữ dưới) thay cho
+   một dải vàng dài + ba ô nằm ngang. Biểu tượng màu đặc theo chức năng, ô nền chung một kiểu;
+   chỉ nút chính được nền vàng (Gọi góp không còn nền tím riêng để khỏi tranh điểm nhấn). */
+@media (min-width: 601px) {
+  .db-app .db-main .db-view .ov-page .ov-quick {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-auto-rows: 1fr;
+    gap: 12px;
+  }
+
+  .db-app .db-main .db-view .ov-page .ov-quick.is-three {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .db-app .db-main .db-view .ov-page .ov-quick .ov-quick-btn,
+  .db-app .db-main .db-view .ov-page .ov-quick .ov-quick-btn.is-primary,
+  .db-app .db-main .db-view .ov-page .ov-quick .ov-quick-btn.is-call {
+    grid-column: auto;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 14px;
+    min-height: 112px;
+    padding: 16px;
+    border: 1px solid var(--db-line);
+    border-radius: 14px;
+    background: var(--db-card);
+    color: var(--db-ink);
+  }
+
+  .db-app .db-main .db-view .ov-page .ov-quick .ov-quick-btn:hover {
+    border-color: var(--q);
+    background: color-mix(in srgb, var(--q) 6%, var(--db-card));
+  }
+
+  .db-app .db-main .db-view .ov-page .ov-quick .ov-quick-icon,
+  .db-app .db-main .db-view .ov-page .ov-quick .ov-quick-btn.is-call .ov-quick-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    background: var(--q);
+    color: #fff;
+  }
+
+  .db-app .db-main .db-view .ov-page .ov-quick .ov-quick-icon svg {
+    width: 20px;
+    height: 20px;
+    color: #fff;
+  }
+
+  /* Ô Thanh toán thường: vàng nhạt (vàng đặc chỉ dành cho nút chính) */
+  .db-app .db-main .db-view .ov-page .ov-quick .ov-quick-btn.is-gold:not(.is-primary) .ov-quick-icon {
+    background: color-mix(in srgb, var(--c-pay) 24%, transparent);
+  }
+
+  .db-app .db-main .db-view .ov-page .ov-quick .ov-quick-btn.is-gold:not(.is-primary) .ov-quick-icon svg {
+    color: var(--c-pay-ink);
+  }
+
+  .db-app .db-main .db-view .ov-page .ov-quick .ov-quick-text,
+  .db-app .db-main .db-view .ov-page .ov-quick .ov-quick-btn.is-primary .ov-quick-text {
+    display: grid;
+    flex: none;
+    gap: 3px;
+    width: 100%;
+  }
+
+  .db-app .db-main .db-view .ov-page .ov-quick .ov-quick-text strong,
+  .db-app .db-main .db-view .ov-page .ov-quick .ov-quick-btn.is-call .ov-quick-text strong {
+    color: inherit;
+    font-size: 15px;
+    line-height: 1.3;
+    white-space: normal;
+  }
+
+  .db-app .db-main .db-view .ov-page .ov-quick .ov-quick-text small {
+    overflow: visible;
+    color: var(--db-muted);
+    font-size: 12.5px;
+    font-weight: 500;
+    line-height: 1.35;
+    white-space: normal;
+  }
+
+  /* Nút chính: nền vàng, biểu tượng nền tối nhẹ, số tiền đậm */
+  .db-app .db-main .db-view .ov-page .ov-quick .ov-quick-btn.is-primary {
+    border-color: var(--c-pay);
+    background: var(--c-pay);
+    color: #171714;
+  }
+
+  .db-app .db-main .db-view .ov-page .ov-quick .ov-quick-btn.is-primary:hover {
+    border-color: #ffc61a;
+    background: #ffc61a;
+  }
+
+  .db-app .db-main .db-view .ov-page .ov-quick .ov-quick-btn.is-primary .ov-quick-icon {
+    background: rgb(0 0 0 / 14%);
+    box-shadow: none;
+  }
+
+  .db-app .db-main .db-view .ov-page .ov-quick .ov-quick-btn.is-primary .ov-quick-icon svg {
+    color: #171714;
+  }
+
+  .db-app .db-main .db-view .ov-page .ov-quick .ov-quick-btn.is-primary .ov-quick-text small {
+    color: rgb(23 23 20 / 78%);
+    font-size: 13px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Máy tính rộng: lưới 2×2 bên cạnh ô quỹ */
+@media (min-width: 1101px) {
+  .db-app .db-main .db-view .ov-page .ov-quick,
+  .db-app .db-main .db-view .ov-page .ov-quick.is-three {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  /* 3 nút: nút chính (vàng) rộng cả hàng trên, nằm ngang; hai nút còn lại chia đôi hàng dưới */
+  .db-app .db-main .db-view .ov-page .ov-quick.is-three > * {
+    grid-column: auto;
+  }
+
+  .db-app .db-main .db-view .ov-page .ov-quick.is-three > .ov-quick-btn.is-primary {
+    grid-column: 1 / -1;
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
+  }
+}
+
 /* ---------- Thanh tab dưới: tab đang mở có viên vàng nhạt sau biểu tượng ---------- */
 @media (max-width: 900px) {
   .db-app .db-tabbar .db-tab svg {

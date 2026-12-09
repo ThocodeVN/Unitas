@@ -8,6 +8,7 @@ import Home from "./pages/Home";
 // Tải theo trang: mở tới trang nào mới tải code của trang đó (lần đầu vào app nhẹ hơn nhiều)
 const ForgotPassword = lazy(() => import("./pages/ForgotPassword"));
 const ResetPassword = lazy(() => import("./pages/ResetPassword"));
+const PrivacyPolicy = lazy(() => import("./pages/PrivacyPolicy"));
 const Dashboard = lazy(() => import("./pages/Dashboard"));
 const RoomSettings = lazy(() => import("./pages/RoomSettings"));
 const CommonFund = lazy(() => import("./pages/CommonFund"));
@@ -35,6 +36,8 @@ export default function App() {
       {/* Quên mật khẩu / Đặt lại mật khẩu: trang riêng, tự có bố cục hai nửa */}
       <Route path="/forgot-password" element={<ForgotPassword />} />
       <Route path="/reset-password" element={<ResetPassword />} />
+      {/* Công khai, không cần đăng nhập (Google yêu cầu link này) */}
+      <Route path="/chinh-sach-rieng-tu" element={<PrivacyPolicy />} />
 
       <Route path="/" element={<Home />}>
         <Route index element={<Dashboard />} />

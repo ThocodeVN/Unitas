@@ -41,6 +41,8 @@ const daysBetween = (a, b) =>
   Math.round((new Date(`${b}T00:00:00Z`) - new Date(`${a}T00:00:00Z`)) / 86_400_000);
 const periodLabel = (p) => `tháng ${Number(p.slice(5))}/${p.slice(0, 4)}`;
 // Date -> "YYYY-MM" theo giờ Việt Nam
+// Date -> "YYYY-MM-DD" theo giờ Việt Nam
+const dayVN = (date) => new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(new Date(date));
 const periodOfDate = (date) => new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(new Date(date)).slice(0, 7);
 const dateLabel = (d) => d.split("-").reverse().join("/");
 const same = (a, b) => String(a) === String(b);
@@ -227,6 +229,31 @@ async function draftBill(roomId, period, depth = 0) {
 }
 
 // Trạng thái từng dòng (nợ cũ + từng khoản) theo thứ tự: tiền đã xác nhận trả trước, rồi tiền đang chờ
+// Chia tiền một người đã đóng vào 3 phần { carry: nợ tháng trước, topup: góp sinh hoạt, rent: tiền nhà }.
+// Lần đóng có chọn khoản (purpose) vào đúng khoản đó trước, phần thừa mới chia như đóng chung.
+// Tiền đóng chung (và tiền dư tháng trước `start`) trừ theo thứ tự nợ cũ -> góp sinh hoạt -> tiền nhà.
+// caps: số tối đa mỗi phần nhận được. Trả về số đã vào từng phần và phần thừa (extra).
+export function allocatePaid(payments, caps, start = 0) {
+  const fill = { carry: 0, topup: 0, rent: 0 };
+  let free = start;
+  for (const p of payments) {
+    const key = p.purpose === "RENT" ? "rent" : p.purpose === "LIVING" ? "topup" : null;
+    if (!key) {
+      free += p.amount;
+      continue;
+    }
+    const take = Math.max(0, Math.min(p.amount, (caps[key] || 0) - fill[key]));
+    fill[key] += take;
+    free += p.amount - take;
+  }
+  for (const key of ["carry", "topup", "rent"]) {
+    const take = Math.max(0, Math.min(free, (caps[key] || 0) - fill[key]));
+    fill[key] += take;
+    free -= take;
+  }
+  return { ...fill, extra: free };
+}
+
 function lineStatuses(lines, confirmed, pending) {
   let conf = confirmed;
   let pend = pending;
@@ -282,10 +309,11 @@ async function rentHeld(roomId) {
     const ids = b.snapshot?.members?.map((m) => String(m.user)) || [];
     const dues = computeDues(rentPart(b), ids);
     // Tiền mỗi người đóng trừ vào các đợt góp sinh hoạt trước (thường đóng giữa tháng), phần còn lại mới là tiền nhà
+    // (lần đóng có chọn "tiền nhà" thì vào tiền nhà trước, xem allocatePaid)
     for (const id of ids) {
-      const paid = sum(b.payments.filter((p) => p.status === "CONFIRMED" && same(p.user, id)), (p) => p.amount);
+      const paid = b.payments.filter((p) => p.status === "CONFIRMED" && same(p.user, id));
       const topupDue = sum(topupItems(b).filter((t) => inTopup(t, id)), (t) => t.amount);
-      held += Math.min(Math.max(0, paid - topupDue), dues[id].due);
+      held += allocatePaid(paid, { topup: topupDue, rent: dues[id].due }).rent;
     }
   }
   return held;
@@ -396,22 +424,30 @@ async function buildView(bill, viewer) {
     const pending = paidOf(id, "PENDING");
     const mustPay = Math.max(0, due - c);
     // Thứ tự trừ tiền: nợ cũ -> các đợt góp (thường đóng trước, giữa tháng) -> tiền nhà (chưa chốt thì chưa tính).
-    // Phần được trừ từ quỹ dư chỉ dùng cho tiền nhà.
-    const preLines = [
-      ...(c < 0 ? [{ id: "carry", amount: -c }] : []),
-      ...fees.filter((f) => f.topup).map((f) => ({ id: f.id, amount: dues[id]?.perFee[f.id] ?? 0 })),
-    ];
+    // Lần đóng có chọn khoản thì vào khoản đó trước (allocatePaid). Phần được trừ từ quỹ dư chỉ dùng cho tiền nhà.
+    const carryLines = c < 0 ? [{ id: "carry", amount: -c }] : [];
+    const topupLines = fees.filter((f) => f.topup).map((f) => ({ id: f.id, amount: dues[id]?.perFee[f.id] ?? 0 }));
     const rentLines = fees.filter((f) => !f.topup).map((f) => ({ id: f.id, amount: closed ? dues[id]?.perFee[f.id] ?? 0 : 0 }));
-    const preTotal = sum(preLines, (l) => l.amount);
-    const conf = paid + Math.max(0, c);
-    const status = {
-      ...lineStatuses(preLines, conf, pending),
-      ...lineStatuses(
-        rentLines,
-        Math.max(0, conf - preTotal) + (closed ? dues[id]?.creditShare ?? 0 : 0),
-        Math.max(0, pending - Math.max(0, preTotal - conf)),
-      ),
+    const creditShare = closed ? dues[id]?.creditShare ?? 0 : 0;
+    const caps = {
+      carry: sum(carryLines, (l) => l.amount),
+      topup: sum(topupLines, (l) => l.amount),
+      rent: Math.max(0, sum(rentLines, (l) => l.amount) - creditShare),
     };
+    const mine = (status) => bill.payments.filter((p) => same(p.user, id) && p.status === status);
+    const confFill = allocatePaid(mine("CONFIRMED"), caps, Math.max(0, c));
+    const pendFill = allocatePaid(mine("PENDING"), {
+      carry: caps.carry - confFill.carry,
+      topup: caps.topup - confFill.topup,
+      rent: caps.rent - confFill.rent,
+    });
+    const status = {
+      ...lineStatuses(carryLines, confFill.carry, pendFill.carry),
+      ...lineStatuses(topupLines, confFill.topup, pendFill.topup),
+      ...lineStatuses(rentLines, confFill.rent + creditShare, pendFill.rent),
+    };
+    // Còn phải đóng của từng phần (để chọn đóng riêng tiền nhà / góp sinh hoạt)
+    const left = (key) => Math.max(0, caps[key] - confFill[key] - pendFill[key]);
     return {
       userId: m._id,
       fullName: m.fullName,
@@ -433,6 +469,7 @@ async function buildView(bill, viewer) {
       paid,
       pending,
       remaining: Math.max(0, mustPay - paid - pending),
+      remainingParts: { carry: left("carry"), topup: left("topup"), rent: left("rent") },
       // Sang tháng sau được trừ: phần đóng dư + khoản trả trước được duyệt trong kỳ này
       // (chưa chốt: so với số dự kiến cả tháng, để ai đóng sớm tiền nhà không bị hiện là "đóng dư")
       creditNext: Math.max(0, paid + c - (closed ? due : dues[id]?.preview ?? due) + pocketOf(id)),
@@ -451,6 +488,7 @@ async function buildView(bill, viewer) {
       user: { _id: p.user, fullName: names[String(p.user)] || "Thành viên đã rời phòng" },
       amount: p.amount,
       reportedAmount: p.reportedAmount ?? null,
+      purpose: p.purpose || null,
       fees: p.fees,
       status: p.status,
       source: p.source,
@@ -506,6 +544,56 @@ async function buildView(bill, viewer) {
 // ======================================================================
 //  Tóm tắt kỳ cho Tổng quan và Thống kê (không tạo kỳ mới nếu chưa có)
 // ======================================================================
+// Tình hình đóng tiền từng tháng (trang Thống kê):
+//   mỗi tháng: phải thu, đã thu, và từng người đóng đúng hạn / trễ / còn thiếu.
+//   "Đóng đủ lúc nào" = lúc tổng các lần đóng (đã xác nhận, tính theo lúc báo đóng) đạt số phải đóng.
+// -> [{ month, closed, dueDate, target, collected, members: [{ userId, fullName, mustPay, paid, state, lateDays }] }]
+//    state: ontime | late | owing (quá hạn còn thiếu) | waiting (chưa tới hạn)
+export async function collectionHistory(roomId, months, viewer) {
+  const bills = await Bill.find({ room: roomId, usesItems: true, period: { $in: months } }).sort({ period: 1 });
+  const today = todayVN();
+  const out = [];
+  for (const bill of bills) {
+    const view = await buildView(bill, viewer);
+    const rows = view.members.filter((m) => m.mustPay > 0);
+    if (!rows.length) continue;
+    const dueDate = view.dueDate;
+    const members = rows.map((m) => {
+      const pays = bill.payments
+        .filter((p) => p.status === "CONFIRMED" && same(p.user, m.userId))
+        .sort((a, b) => a.createdAt - b.createdAt);
+      let sumPaid = 0;
+      let doneAt = null;
+      for (const p of pays) {
+        sumPaid += p.amount;
+        if (sumPaid >= m.mustPay) {
+          doneAt = dayVN(p.createdAt);
+          break;
+        }
+      }
+      let state;
+      let lateDays = 0;
+      if (doneAt) {
+        lateDays = dueDate ? Math.max(0, daysBetween(dueDate, doneAt)) : 0;
+        state = lateDays > 0 ? "late" : "ontime";
+      } else {
+        lateDays = dueDate ? Math.max(0, daysBetween(dueDate, today)) : 0;
+        state = lateDays > 0 ? "owing" : "waiting";
+      }
+      return { userId: m.userId, fullName: m.fullName, mustPay: m.mustPay, paid: Math.min(m.paid, m.mustPay), state, lateDays };
+    });
+    out.push({
+      month: bill.period,
+      closed: view.closed,
+      dueDate,
+      target: sum(members, (m) => m.mustPay),
+      collected: sum(members, (m) => m.paid),
+      members,
+    });
+  }
+  return out;
+}
+
 export async function billSummary(roomId, viewer, period = currentPeriod()) {
   const bill = await Bill.findOne({ room: roomId, period });
   if (!bill) {
@@ -555,6 +643,7 @@ export async function billSummary(roomId, viewer, period = currentPeriod()) {
       return {
         mustPay: me.mustPay,
         remaining: me.remaining,
+        remainingParts: me.remainingParts,
         pending: me.pending,
         paid: me.paid,
         creditNext: me.creditNext,
@@ -1153,10 +1242,12 @@ export async function createPayment(req, res) {
 
   const isTreasurer = user.roleInRoom === "TREASURER";
   const source = parseSource(req.body?.source) || "ACCOUNT";
+  const purpose = ["RENT", "LIVING"].includes(req.body?.purpose) ? req.body.purpose : undefined;
   const payment = {
     _id: new mongoose.Types.ObjectId(),
     user: user._id,
     amount,
+    ...(purpose ? { purpose } : {}),
     source,
     note: String(req.body?.note ?? "").trim().slice(0, 200),
     status: isTreasurer ? "CONFIRMED" : "PENDING",

@@ -13,6 +13,7 @@ import {
 } from "../../services/billApi";
 import { useAutoPaid } from "../../utils/useAutoPaid";
 import { MoneyInput, monthTitle, pickImage } from "./kit";
+import { PayParts, usePayChoice } from "./PayParts";
 
 // Các hộp thoại của trang Tài chính. Dùng chung khung Shell (nền tối) như mọi hộp thoại khác của app.
 
@@ -50,11 +51,16 @@ function useSubmit() {
 
 // ---------- Đóng tiền: nhập số tiền, quét mã QR của thủ quỹ, báo đã chuyển ----------
 // Thủ quỹ tự đóng thì ghi nhận luôn (không cần xác nhận)
-export function PayDialog({ period, remaining, bank, transferCode, autoPay, isTreasurer, onClose, onDone, onPaid }) {
-  const [amount, setAmount] = useState(String(remaining || ""));
+// parts: phần còn phải đóng { carry, topup, rent } (còn cả hai khoản thì cho chọn đóng khoản nào).
+// transferCode: chuỗi, hoặc hàm (tag) => chuỗi để chèn "TIEN NHA" / "SINH HOAT" khi chỉ đóng một khoản.
+export function PayDialog({ period, remaining, parts, bank, transferCode, autoPay, isTreasurer, onClose, onDone, onPaid }) {
+  const choice = usePayChoice(parts, remaining);
+  const [amount, setAmount] = useState(String(choice.amount || ""));
   const { busy, error, setError, run } = useSubmit();
   const value = Number(amount) || 0;
-  const note = autoPay ? transferCode : `${transferCode} ${value || ""}`.trim();
+  const code = typeof transferCode === "function" ? transferCode(choice.tag) : transferCode;
+  const note = autoPay ? code : `${code} ${value || ""}`.trim();
+  const purpose = choice.choosable ? choice.purpose : undefined;
   useAutoPaid(Boolean(autoPay) && !busy, period, onPaid);
   // Đã bật tự xác nhận: chuyển khoản xong là app tự ghi nhận, không có nút báo.
   // Chỉ còn đường báo khi đưa tiền mặt (SePay không thấy được tiền mặt).
@@ -62,7 +68,7 @@ export function PayDialog({ period, remaining, bank, transferCode, autoPay, isTr
   const send = (cash) => {
     if (!value) return setError("Nhập số tiền bạn đóng.");
     run(async () => {
-      const { bill, auto } = await createPayment(period, cash ? { amount: value, source: "CASH", note: "Đưa tiền mặt" } : { amount: value, source: "ACCOUNT" });
+      const { bill, auto } = await createPayment(period, { amount: value, purpose, ...(cash ? { source: "CASH", note: "Đưa tiền mặt" } : { source: "ACCOUNT" }) });
       if (auto) onPaid(bill, value);
       else onDone(bill, value);
     });
@@ -74,6 +80,7 @@ export function PayDialog({ period, remaining, bank, transferCode, autoPay, isTr
   return (
     <Shell id="fn-pay-title" title={`Đóng tiền ${monthTitle(period).toLowerCase()}`} subtitle={isTreasurer ? "Bạn là thủ quỹ: tiền được ghi vào quỹ ngay." : autoPay ? "Quét mã và chuyển khoản, app tự ghi nhận." : "Chuyển khoản cho thủ quỹ rồi bấm “Tôi đã chuyển”."} busy={busy} onClose={onClose}>
       <form className="pf-body fn-dlg" onSubmit={submit} noValidate>
+        <PayParts choice={choice} monthLabel={monthTitle(period).toLowerCase()} disabled={busy} onAmount={(v) => setAmount(String(v))} />
         <label className="fn-dlg-label" htmlFor="fn-pay-amount">Số tiền đóng</label>
         <MoneyInput id="fn-pay-amount" value={amount} onChange={setAmount} />
         {value > remaining && remaining > 0 && <p className="fn-dlg-hint">Đóng dư {formatVND(value - remaining)}: phần dư tự trừ vào tháng sau.</p>}

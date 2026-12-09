@@ -66,6 +66,15 @@ async function handle(tx, room) {
   return match(tx, payers[0], false);
 }
 
+// Nội dung chuyển khoản có "TIEN NHA" / "SINH HOAT" (app tự thêm khi người đóng chọn một khoản):
+// ghi lần đóng cho đúng khoản đó. Không có thì đóng chung.
+export function purposeOf(content) {
+  const text = String(content ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+  if (text.includes("TIENNHA")) return { purpose: "RENT" };
+  if (text.includes("SINHHOAT")) return { purpose: "LIVING" };
+  return {};
+}
+
 async function park(tx, reason, user = null) {
   const parked = await BankTransaction.findOneAndUpdate(
     { _id: tx._id, status: { $in: ["NEW", "APPLYING"] } },
@@ -110,7 +119,7 @@ async function apply(tx) {
   if (tx.created) {
     await Bill.updateOne(
       { _id: tx.bill, "payments._id": { $ne: tx.payment } },
-      { $push: { payments: { _id: tx.payment, user: tx.user, amount: tx.amount, source: "ACCOUNT", status: "CONFIRMED", note: "Tự xác nhận qua SePay", resolvedAt: new Date(), bankTx: tx._id, transaction: tx._id } } },
+      { $push: { payments: { _id: tx.payment, user: tx.user, amount: tx.amount, ...purposeOf(tx.content), source: "ACCOUNT", status: "CONFIRMED", note: "Tự xác nhận qua SePay", resolvedAt: new Date(), bankTx: tx._id, transaction: tx._id } } },
     );
   } else {
     await Bill.updateOne(

@@ -522,9 +522,10 @@ export default function Payment() {
         <PayDialog
           period={period}
           remaining={mine.remaining}
+          parts={mine.remainingParts}
           bank={bill.treasurerBank}
           autoPay={bill.autoPay && !isTreasurer}
-          transferCode={bill.autoPay ? autoPayNote(bill.treasurerBank, bill.payCode, me?.username) : `UNITAS ${room?.inviteCode || ""} ${period} ${me?.username || ""}`.replace(/\s+/g, " ").trim()}
+          transferCode={(tag) => (bill.autoPay ? autoPayNote(bill.treasurerBank, bill.payCode, me?.username, tag) : `UNITAS ${room?.inviteCode || ""} ${period} ${tag} ${me?.username || ""}`.replace(/\s+/g, " ").trim())}
           onPaid={(data, v) => done(data, `Quỹ đã nhận ${formatVND(v)} của bạn.`)}
           isTreasurer={isTreasurer}
           onClose={close}
@@ -693,7 +694,7 @@ function MyCard({ bill, mine, days, onPay }) {
           <li className="is-total"><span>Phải đóng</span><span>{formatVND(mine.mustPay)}</span></li>
           {mine.paid > 0 && <li className="is-good"><span>Đã đóng</span><span>−{formatVND(mine.paid)}</span></li>}
           {mine.pending > 0 && <li><span>Chờ xác nhận</span><span>−{formatVND(mine.pending)}</span></li>}
-          <li className="is-total"><span>Còn lại</span><span>{formatVND(mine.remaining)}</span></li>
+          {(mine.paid > 0 || mine.pending > 0) && <li className="is-total"><span>Còn lại</span><span>{formatVND(mine.remaining)}</span></li>}
         </ul>
       )}
       {mine.creditNext > 0 && <p className="fn-hint">{formatVND(mine.creditNext)} dư sẽ tự trừ vào tháng sau.</p>}
@@ -747,7 +748,7 @@ function RoomCard({ bill, members, meId, isTreasurer, expected, collected, onCon
                   </small>}
                 </div>
                 {waiting > 0 ? (
-                  <button className="fn-btn fn-btn--primary fn-btn--sm" type="button" onClick={onConfirm}>Xác nhận</button>
+                  <button className="fn-btn fn-btn--soft fn-btn--sm" type="button" onClick={onConfirm}>Xác nhận</button>
                 ) : (
                   <Pill tone={empty ? "muted" : st.tone}>{empty ? "Chờ tiền nhà" : st.label}</Pill>
                 )}

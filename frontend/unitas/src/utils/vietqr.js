@@ -58,8 +58,9 @@ export const toTransferNote = (value) =>
 
 // Nội dung chuyển khoản khi phòng đã nối SePay: mã riêng của người đóng.
 // VietinBank chỉ báo cho SePay các giao dịch có nội dung bắt đầu bằng SEVQR.
-export const autoPayNote = (bank, payCode, username = "") =>
-  toTransferNote(`${String(bank?.bin) === "970415" ? "SEVQR " : ""}${payCode} ${username}`);
+// tag: "TIEN NHA" / "SINH HOAT" khi chỉ đóng một khoản (máy chủ đọc để ghi đúng khoản), đặt trước tên cho khỏi bị cắt
+export const autoPayNote = (bank, payCode, username = "", tag = "") =>
+  toTransferNote(`${String(bank?.bin) === "970415" ? "SEVQR " : ""}${payCode} ${tag} ${username}`);
 
 // Một trường EMV: mã 2 số + độ dài 2 số + giá trị
 const tlv = (id, value) => `${id}${String(value.length).padStart(2, "0")}${value}`;

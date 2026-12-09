@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useOutletContext } from "react-router-dom";
 import Icon from "../components/Icon";
+import { CollectionCard, FundTrendCard } from "../components/StatsMoneyCards";
 import { formatVND } from "../utils/format";
 import { getStats } from "../services/statsApi";
 import "../styles/statistics.css";
@@ -108,6 +109,7 @@ export default function Statistics() {
   const rentMonths = (stats.data?.rent?.months || []).filter((m) => m.rentTotal > 0);
   const rentAvg = rentMonths.length ? Math.round(rentMonths.reduce((s, m) => s + m.rentTotal, 0) / rentMonths.length) : 0;
   const rentPerPersonAvg = rentMonths.length ? Math.round(rentMonths.reduce((s, m) => s + m.perPerson, 0) / rentMonths.length) : 0;
+  const fundMonths = (stats.data?.fundByMonth || []).slice(firstActive < 0 ? Math.max(0, byMonth.length - 1) : firstActive);
   const livingMonths = (stats.data?.byMonth || []).filter((m) => m.living > 0);
   const livingAvg = livingMonths.length ? Math.round(livingMonths.reduce((s, m) => s + m.living, 0) / livingMonths.length) : 0;
   return (
@@ -141,6 +143,11 @@ export default function Statistics() {
         <SummaryCard icon="home" label="Tiền nhà trung bình" value={formatVND(rentAvg)} detail={rentPerPersonAvg ? `≈ ${formatVND(rentPerPersonAvg)}/người mỗi tháng` : "Chưa có kỳ nào"} />
         <SummaryCard icon="receipt" label="Chi sinh hoạt trung bình" value={formatVND(livingAvg)} detail="Mỗi tháng, không tính tiền nhà" />
       </section>
+
+      {stats.data?.collectionByMonth?.length > 0 && <CollectionCard rows={stats.data.collectionByMonth} periodLabel={periodLabel} />}
+
+      {/* Bỏ các tháng trước khi phòng có thu chi (giống biểu đồ so sánh) */}
+      {fundMonths.length > 0 && <FundTrendCard months={fundMonths} parts={stats.data?.fundParts} />}
 
       {stats.data?.rent && <CompareCard rent={stats.data.rent} byMonth={stats.data.byMonth || []} periodLabel={periodLabel} />}
 
