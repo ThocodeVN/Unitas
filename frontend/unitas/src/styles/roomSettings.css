@@ -64,6 +64,8 @@
   .rs-person:last-child { padding-bottom: 0; }
   .rs-person .db-avatar { width: 44px !important; height: 44px !important; font-size: 18px !important; }
   .rs-person-info { flex: 1; }
+  /* Điện thoại: tên dài xuống dòng thay vì bị cắt (giữ được chữ "(bạn)") */
+  .rs-person-info strong { overflow: visible; white-space: normal; overflow-wrap: anywhere; line-height: 1.3; }
   .rs-more { position: static; margin: 0 -10px 0 -8px; }
   .db-app .rs-requests .db-member { flex-wrap: wrap; }
   .rs-requests .db-member-info { flex-basis: calc(100% - 52px); }

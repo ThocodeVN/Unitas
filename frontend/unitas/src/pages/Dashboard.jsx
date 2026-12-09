@@ -300,7 +300,15 @@ export default function Dashboard() {
       <section className="db-card ov-cash" aria-label={`Thu chi ${monthLabel}`}>
         <div className="ov-cash-half">
           <div className="db-lbl">Đã thu {monthLabel}</div>
-          {collected ? (
+          {collected && bill && !bill.closed ? (
+            // Thủ quỹ chưa chốt và gửi: chưa ai phải đóng, chỉ báo số dự kiến
+            <>
+              <div className="ov-cash-amount">
+                <strong>{formatVND(collected.amount)}</strong>
+              </div>
+              <span className="db-meta">Tiền nhà chưa gửi{collected.target ? ` · dự kiến ${formatVND(collected.target)}` : ""}</span>
+            </>
+          ) : collected ? (
             <>
               <div className="ov-cash-amount">
                 <strong>{formatVND(collected.amount)}</strong>

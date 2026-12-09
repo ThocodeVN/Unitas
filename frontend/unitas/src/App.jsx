@@ -49,7 +49,8 @@ export default function App() {
         <Route path="thanh-vien" element={<Navigate to="/cai-dat" replace />} />
         <Route path="cai-dat" element={<RoomSettings />} />
       </Route>
-      <Route path="*" element={<Navigate to="/login" replace />} />
+      {/* Đường dẫn sai: về Tổng quan (chưa đăng nhập thì Tổng quan tự chuyển sang trang đăng nhập) */}
+      <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
     </Suspense>
   );
