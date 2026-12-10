@@ -12,6 +12,7 @@ import {
   listIncomes,
   saveCategory,
   aiReady,
+  warmAi,
   parseSpeechAi,
   scanReceipt,
   updateExpense,
@@ -1432,8 +1433,8 @@ async function readReceipt(file, image) {
 
 function ScanStep({ onResult }) {
   useEffect(() => {
-    // Mở sẵn bộ đọc trong lúc người dùng chụp ảnh
-    aiReady().then((ai) => !ai && warmUpOcr()).catch(() => {});
+    // Mở sẵn bộ đọc trong lúc người dùng chụp ảnh: có AI thì nạp sẵn AI, không thì tải bộ đọc chữ
+    aiReady().then((ai) => (ai ? warmAi() : warmUpOcr())).catch(() => {});
   }, []);
   const [image, setImage] = useState("");
   const [status, setStatus] = useState("idle"); // idle | reading | error

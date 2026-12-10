@@ -60,6 +60,9 @@ export const parseSpeechAi = async (text) => {
     .catch(() => null);
 };
 
+// Nhờ máy chủ nạp sẵn AI trong lúc người dùng chụp ảnh (không cần chờ, lỗi thì thôi)
+export const warmAi = () => request("POST", "/finance/ai/warm", null, "", 8_000).catch(() => {});
+
 // Máy chủ có AI không (nhớ 5 phút). Hỏi không được thì coi như không có, máy người dùng tự đọc.
 let aiCheck = { at: 0, promise: null };
 export function aiReady() {

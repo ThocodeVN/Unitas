@@ -35,6 +35,23 @@ async function localEnabled() {
 
 export const aiEnabled = async () => claudeEnabled() || (await localEnabled());
 
+// Nạp sẵn AI trên máy vào card đồ họa (lần đầu mất ~10 giây) trong lúc người dùng còn đang chụp ảnh.
+// Không chờ kết quả; gọi dồn dập thì chỉ nạp một lần mỗi phút. Dùng Claude thì không cần.
+let warmedAt = 0;
+export async function warmLocalAi() {
+  if (claudeEnabled() || Date.now() - warmedAt < 60_000 || !(await localEnabled())) return;
+  warmedAt = Date.now();
+  fetch(`${OLLAMA_URL}/api/generate`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    // Không có prompt: Ollama chỉ nạp model rồi giữ lại 30 phút
+    body: JSON.stringify({ model: OLLAMA_MODEL, keep_alive: "30m" }),
+    signal: AbortSignal.timeout(120_000),
+  }).catch(() => {
+    warmedAt = 0;
+  });
+}
+
 let client = null;
 const getClient = () => (client ||= new Anthropic({ maxRetries: 1 }));
 
@@ -60,7 +77,7 @@ const ExpenseSchema = z.object({
 });
 
 const rules = (categories) => `Quy tắc:
-- Mọi số tiền là ĐỒNG VIỆT NAM, số nguyên. Hóa đơn Việt Nam dùng dấu chấm phân cách hàng nghìn: "33.500" = 33500.
+- Mọi số tiền là ĐỒNG VIỆT NAM, số nguyên, viết liền không dấu chấm. Hóa đơn Việt Nam dùng dấu chấm phân cách hàng nghìn: "33.500" -> 33500, "37.000" -> 37000 (không phải 37).
 - Chỉ liệt kê các MÓN HÀNG. Bỏ qua: tên/địa chỉ cửa hàng, mã số thuế, số hóa đơn, số chứng từ, ngày giờ, tên thu ngân,
   dòng tiêu đề cột, tổng tiền, tiền khách đưa, tiền thối lại, lời cảm ơn, mã vạch.
 - Hàng cân (có "(KG)" hoặc số lượng lẻ như 0,416): qty = 1, unit = "", ghi khối lượng vào tên, ví dụ "Hành lá (0,416 kg)";
@@ -188,7 +205,11 @@ export async function aiReadRentBill(dataUrl) {
 
 // Không tin hoàn toàn: chặn số âm, số quá lớn, danh mục lạ
 function clean(out, categories) {
-  const money = (n) => (Number.isFinite(n) && n >= 0 && n <= 1_000_000_000 ? Math.round(n) : 0);
+  // AI nhỏ hay đọc "37.000" thành số thập phân 37: giá hàng không có mức dưới 1.000đ, nên nhân lại 1.000
+  const money = (n) => {
+    if (!Number.isFinite(n) || n < 0 || n > 1_000_000_000) return 0;
+    return Math.round(n > 0 && n < 1000 ? n * 1000 : n);
+  };
   const items = (out.items || [])
     .map((it) => {
       const amount = money(it.amount);

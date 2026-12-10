@@ -1382,7 +1382,16 @@
   background-image: radial-gradient(circle, var(--cat) 0 5px, transparent 6px);
 }
 
-.ct-cat-select option { color: initial; }
+/* Danh sách mở ra: chữ rõ trên nền theo giao diện sáng / tối */
+.ct-cat-select { color-scheme: light; }
+:root.theme-dark .ct-cat-select { color-scheme: dark; }
+.ct-cat-select option {
+  background: var(--db-card, #fff);
+  color: var(--db-ink, #121210);
+  font-size: 15px;
+  font-weight: 600;
+}
+.ct-cat-select option:checked { background: var(--db-gold, #f2b705); color: #121210; }
 
 .ct-add-item {
   display: inline-flex;
