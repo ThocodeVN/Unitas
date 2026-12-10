@@ -3,7 +3,7 @@ import Room from "../room/roomModel.js";
 import Expense from "./expenseModel.js";
 import { categoryNames, checkBudget } from "./categoryController.js";
 import { readReceiptText } from "./receiptOcr.js";
-import { aiEnabled, aiParseSpeech, aiReadReceipt } from "./aiParser.js";
+import { aiEnabled, aiParseSpeech, aiReadReceipt, warmLocalAi } from "./aiParser.js";
 import Transaction from "./transactionModel.js";
 import { changeFund, parseSource } from "./fundBalance.js";
 import { notifyRoom, notifyTreasurer, vnd } from "../notification/notify.js";
@@ -575,6 +575,12 @@ export async function scanReceipt(req, res) {
 // GET /api/finance/ai -> { ai: true | false }  máy chủ có AI đọc hóa đơn / giọng nói không
 export async function aiStatus(req, res) {
   return res.json({ ai: await aiEnabled() });
+}
+
+// POST /api/finance/ai/warm -> 204: nạp sẵn AI trên máy khi người dùng mở màn hình quét hóa đơn
+export async function warmAi(req, res) {
+  await warmLocalAi().catch(() => {});
+  return res.status(204).end();
 }
 
 // POST /api/finance/speech/parse { text } -> { ai } | 204 khi chưa bật AI
