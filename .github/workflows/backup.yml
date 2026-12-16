@@ -1,6 +1,6 @@
 # Sao lưu database mỗi ngày lúc 3 giờ sáng (giờ Việt Nam).
 # File đã nén + mã hóa bằng BACKUP_PASSPHRASE, lưu ở mục Artifacts của lần chạy trong 30 ngày.
-# Cần 2 secret: MONGO_URI và BACKUP_PASSPHRASE (xem DEPLOY.md, mục Sao lưu).
+# Cần 2 secret: MONGO_URI và BACKUP_PASSPHRASE (xem DEPLOY.md, mục 8b). Chưa có thì mỗi lần chạy chỉ báo bỏ qua.
 name: Sao lưu database
 
 on:
@@ -11,23 +11,34 @@ on:
 jobs:
   backup:
     runs-on: ubuntu-latest
+    env:
+      HAS_SECRETS: ${{ secrets.MONGO_URI != '' && secrets.BACKUP_PASSPHRASE != '' }}
     defaults:
       run:
         working-directory: backend
     steps:
+      - name: Bỏ qua nếu chưa bật sao lưu
+        if: env.HAS_SECRETS != 'true'
+        working-directory: .
+        run: echo "::notice::Chưa có secret MONGO_URI và BACKUP_PASSPHRASE nên chưa sao lưu (xem DEPLOY.md, mục 8b)."
       - uses: actions/checkout@v4
+        if: env.HAS_SECRETS == 'true'
       - uses: actions/setup-node@v4
+        if: env.HAS_SECRETS == 'true'
         with:
           node-version: 22
           cache: npm
           cache-dependency-path: backend/package-lock.json
       - run: npm ci --omit=dev
+        if: env.HAS_SECRETS == 'true'
       - name: Sao lưu
+        if: env.HAS_SECRETS == 'true'
         env:
           MONGO_URI: ${{ secrets.MONGO_URI }}
           BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
         run: node scripts/backup.mjs backups
       - uses: actions/upload-artifact@v4
+        if: env.HAS_SECRETS == 'true'
         with:
           name: unitas-backup-${{ github.run_number }}
           path: backend/backups/*.backup
