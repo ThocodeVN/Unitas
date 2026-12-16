@@ -74,14 +74,16 @@ Workflow `.github/workflows/ci.yml` chạy trên GitHub Actions:
 |---|---|
 | Mỗi lần push / mở pull request | **Frontend**: `npm run lint`, `npm run build`. **Backend**: `npm run check` (cú pháp + nạp app), `npm test` (test tính tiền) |
 | Push lên `main` và kiểm tra qua hết | Tự deploy web lên Vercel (cần secret `VERCEL_TOKEN`) |
-| Render | Tự deploy backend nếu bật **Auto-Deploy: After CI Checks Pass** |
+| Push lên `main` có sửa `backend/` và kiểm tra qua hết | Gọi Deploy Hook để Render deploy máy chủ (cần secret `RENDER_DEPLOY_HOOK`) |
 
 Bật một lần:
 
 1. **Vercel token**: https://vercel.com/account/tokens -> **Create Token** (Scope: team chứa project `unitas`) -> chép token.
 2. **GitHub**: repo -> **Settings -> Secrets and variables -> Actions -> New repository secret**,
    tên `VERCEL_TOKEN`, dán token. (Chưa có secret thì bước deploy web chỉ báo "bỏ qua", CI vẫn chạy.)
-3. **Render**: unitas-api -> **Settings -> Build & Deploy -> Branch** `main`, **Auto-Deploy** chọn **After CI Checks Pass**.
+3. **Render**: unitas-api -> **Settings -> Build & Deploy**: **Branch** `main`, **Auto-Deploy** chọn **Off**.
+   Chép link **Deploy Hook** (cùng trang) vào secret `RENDER_DEPLOY_HOOK` trên GitHub. Link này ai có cũng ra lệnh deploy được:
+   lộ thì bấm **Regenerate hook** rồi cập nhật lại secret.
 
 Xem kết quả ở tab **Actions** của repo; commit lỗi có dấu ❌ và không được deploy.
 Vẫn deploy tay được như cũ: `npx vercel --prod` trong `frontend/unitas`, Render bấm **Manual Deploy**.

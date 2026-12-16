@@ -1,7 +1,7 @@
 # CI/CD của Unitas
 # - Mỗi lần push / mở pull request: kiểm tra frontend (lint + build) và backend (cú pháp, nạp app, test tính tiền).
-# - Push lên main mà kiểm tra qua hết: tự deploy web lên Vercel (cần secret VERCEL_TOKEN, xem DEPLOY.md).
-#   Máy chủ Render tự deploy nếu bật Auto-Deploy "After CI Checks Pass" trong cài đặt Render.
+# - Push lên main (hoặc bấm Run workflow trên main) mà kiểm tra qua hết: tự deploy web lên Vercel (cần secret VERCEL_TOKEN, xem DEPLOY.md).
+#   Push lên main mà có sửa backend: gọi Deploy Hook của Render (secret RENDER_DEPLOY_HOOK).
 name: CI
 
 on:
@@ -52,7 +52,7 @@ jobs:
   deploy-web:
     name: Deploy web (Vercel)
     needs: [frontend, backend]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     env:
       VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
@@ -72,3 +72,33 @@ jobs:
       - name: Deploy lên Vercel
         if: env.VERCEL_TOKEN != ''
         run: npx --yes vercel@latest deploy --prod --yes --token="$VERCEL_TOKEN"
+
+  deploy-api:
+    name: Deploy máy chủ (Render)
+    needs: [frontend, backend]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    env:
+      RENDER_DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Có sửa backend không?
+        id: changed
+        run: |
+          before="${{ github.event.before }}"
+          if [ -z "$before" ] || [ "$before" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "$before" 2>/dev/null; then
+            echo "backend=true" >> "$GITHUB_OUTPUT"
+          elif git diff --quiet "$before" "$GITHUB_SHA" -- backend; then
+            echo "backend=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Lần push này không sửa backend nên không deploy Render."
+          else
+            echo "backend=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Bỏ qua nếu chưa có RENDER_DEPLOY_HOOK
+        if: env.RENDER_DEPLOY_HOOK == ''
+        run: echo "::notice::Chưa có secret RENDER_DEPLOY_HOOK nên chưa tự deploy máy chủ. Xem DEPLOY.md."
+      - name: Gọi Deploy Hook của Render
+        if: env.RENDER_DEPLOY_HOOK != '' && steps.changed.outputs.backend == 'true'
+        run: curl -fsS -X POST "$RENDER_DEPLOY_HOOK" -o /dev/null && echo "Đã yêu cầu Render deploy commit mới nhất của main."

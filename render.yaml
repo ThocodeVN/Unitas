@@ -6,8 +6,8 @@ services:
     runtime: node
     rootDir: backend
     plan: free
-    # Chỉ tự deploy khi GitHub Actions (CI) chạy qua hết
-    autoDeployTrigger: checksPass
+    # Render không tự deploy: GitHub Actions gọi Deploy Hook sau khi CI qua hết (xem .github/workflows/ci.yml)
+    autoDeployTrigger: "off"
     region: singapore
     buildCommand: npm ci --omit=dev
     startCommand: npm start
