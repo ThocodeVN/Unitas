@@ -1,0 +1,74 @@
+# CI/CD của Unitas
+# - Mỗi lần push / mở pull request: kiểm tra frontend (lint + build) và backend (cú pháp, nạp app, test tính tiền).
+# - Push lên main mà kiểm tra qua hết: tự deploy web lên Vercel (cần secret VERCEL_TOKEN, xem DEPLOY.md).
+#   Máy chủ Render tự deploy nếu bật Auto-Deploy "After CI Checks Pass" trong cài đặt Render.
+name: CI
+
+on:
+  push:
+    branches: [main, Unitas-1.0, "feature/**"]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  frontend:
+    name: Frontend (lint + build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend/unitas
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/unitas/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
+
+  backend:
+    name: Backend (kiểm tra + test)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
+
+  deploy-web:
+    name: Deploy web (Vercel)
+    needs: [frontend, backend]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    env:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_ORG_ID: team_p2ye9qqXR6LcTUyyxM617mun
+      VERCEL_PROJECT_ID: prj_Sl7dziFb9qxwwu2BWfXmPVj6QV69
+    defaults:
+      run:
+        working-directory: frontend/unitas
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Bỏ qua nếu chưa có VERCEL_TOKEN
+        if: env.VERCEL_TOKEN == ''
+        run: echo "::notice::Chưa có secret VERCEL_TOKEN nên chưa tự deploy web. Xem DEPLOY.md."
+      - name: Deploy lên Vercel
+        if: env.VERCEL_TOKEN != ''
+        run: npx --yes vercel@latest deploy --prod --yes --token="$VERCEL_TOKEN"

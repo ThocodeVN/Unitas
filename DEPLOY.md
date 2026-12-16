@@ -66,16 +66,25 @@ Cách miễn phí: tạo tài khoản ở https://cron-job.org -> tạo job gọ
 - Quên mật khẩu: link trong thư phải mở đúng địa chỉ Vercel.
 - Thử trên điện thoại (Safari/Chrome) để chắc cookie đăng nhập giữ được.
 
-## 8. Cập nhật bản đang chạy
+## 8. Cập nhật bản đang chạy (CI/CD)
 
-Hiện tại **không có gì tự deploy**, sửa trên máy không ảnh hưởng web thật:
+Workflow `.github/workflows/ci.yml` chạy trên GitHub Actions:
 
-| Sửa phần | Đưa lên web |
+| Khi nào | Làm gì |
 |---|---|
-| Giao diện (`frontend/unitas`) | Trong thư mục `frontend/unitas` chạy `npx vercel --prod` (đẩy file trên máy, kể cả phần chưa commit) |
-| Backend (`backend`) | Commit, push lên nhánh `Unitas-1.0`, rồi trên Render bấm **Manual Deploy -> Deploy latest commit** |
+| Mỗi lần push / mở pull request | **Frontend**: `npm run lint`, `npm run build`. **Backend**: `npm run check` (cú pháp + nạp app), `npm test` (test tính tiền) |
+| Push lên `main` và kiểm tra qua hết | Tự deploy web lên Vercel (cần secret `VERCEL_TOKEN`) |
+| Render | Tự deploy backend nếu bật **Auto-Deploy: After CI Checks Pass** |
 
-(Chỉ khi Vercel/Render nối thẳng với repo GitHub qua tài khoản chủ repo thì mới tự deploy mỗi lần push.)
+Bật một lần:
+
+1. **Vercel token**: https://vercel.com/account/tokens -> **Create Token** (Scope: team chứa project `unitas`) -> chép token.
+2. **GitHub**: repo -> **Settings -> Secrets and variables -> Actions -> New repository secret**,
+   tên `VERCEL_TOKEN`, dán token. (Chưa có secret thì bước deploy web chỉ báo "bỏ qua", CI vẫn chạy.)
+3. **Render**: unitas-api -> **Settings -> Build & Deploy -> Branch** `main`, **Auto-Deploy** chọn **After CI Checks Pass**.
+
+Xem kết quả ở tab **Actions** của repo; commit lỗi có dấu ❌ và không được deploy.
+Vẫn deploy tay được như cũ: `npx vercel --prod` trong `frontend/unitas`, Render bấm **Manual Deploy**.
 
 ## 9. Cài như app trên điện thoại (PWA)
 
