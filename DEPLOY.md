@@ -86,6 +86,29 @@ Bật một lần:
 Xem kết quả ở tab **Actions** của repo; commit lỗi có dấu ❌ và không được deploy.
 Vẫn deploy tay được như cũ: `npx vercel --prod` trong `frontend/unitas`, Render bấm **Manual Deploy**.
 
+## 8b. Sao lưu database
+
+Workflow `.github/workflows/backup.yml` chạy **mỗi ngày lúc 3 giờ sáng** (giờ Việt Nam): xuất mọi collection,
+nén, mã hóa AES-256 bằng mật khẩu riêng, lưu ở **Artifacts** của lần chạy trong **30 ngày**.
+
+Bật một lần (repo -> Settings -> Secrets and variables -> Actions -> New repository secret):
+
+- `MONGO_URI`: chuỗi kết nối Atlas (giống trên Render).
+- `BACKUP_PASSPHRASE`: một mật khẩu dài tự đặt. **Lưu lại ở nơi an toàn**: mất mật khẩu là không mở được file sao lưu.
+
+Atlas -> Network Access phải cho phép `0.0.0.0/0` (Render Free cũng cần vậy nên thường đã có).
+Chạy thử ngay: tab **Actions -> Sao lưu database -> Run workflow**.
+GitHub tạm dừng lịch chạy nếu repo không có commit nào trong 60 ngày: vào tab Actions bật lại.
+
+Khôi phục (trong thư mục `backend`, tải file `.backup` từ Artifacts về):
+
+```
+# Chỉ xem dữ liệu
+BACKUP_PASSPHRASE=... node scripts/restore.mjs unitas-2026-12-16.backup --json ra.json
+# Nạp vào database (XÓA rồi ghi lại các collection có trong file). Nên nạp thử vào database trống trước.
+MONGO_URI=... BACKUP_PASSPHRASE=... node scripts/restore.mjs unitas-2026-12-16.backup --yes
+```
+
 ## 9. Cài như app trên điện thoại (PWA)
 
 - Android (Chrome): mở web -> thẻ "Cài Unitas lên điện thoại" hoặc menu tài khoản -> **Cài app lên máy**.

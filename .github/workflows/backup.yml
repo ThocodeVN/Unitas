@@ -1,0 +1,35 @@
+# Sao lưu database mỗi ngày lúc 3 giờ sáng (giờ Việt Nam).
+# File đã nén + mã hóa bằng BACKUP_PASSPHRASE, lưu ở mục Artifacts của lần chạy trong 30 ngày.
+# Cần 2 secret: MONGO_URI và BACKUP_PASSPHRASE (xem DEPLOY.md, mục Sao lưu).
+name: Sao lưu database
+
+on:
+  schedule:
+    - cron: "0 20 * * *"
+  workflow_dispatch:
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci --omit=dev
+      - name: Sao lưu
+        env:
+          MONGO_URI: ${{ secrets.MONGO_URI }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: node scripts/backup.mjs backups
+      - uses: actions/upload-artifact@v4
+        with:
+          name: unitas-backup-${{ github.run_number }}
+          path: backend/backups/*.backup
+          retention-days: 30
+          if-no-files-found: error

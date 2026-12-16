@@ -5,3 +5,7 @@ node_modules
 .tesseract-cache
 *.traineddata
 
+
+# File sao lưu database (đã mã hóa nhưng vẫn không đưa lên git)
+backups/
+*.backup

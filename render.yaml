@@ -6,6 +6,8 @@ services:
     runtime: node
     rootDir: backend
     plan: free
+    # Chỉ tự deploy khi GitHub Actions (CI) chạy qua hết
+    autoDeployTrigger: checksPass
     region: singapore
     buildCommand: npm ci --omit=dev
     startCommand: npm start
