@@ -1,6 +1,7 @@
 import Room from "../room/roomModel.js";
 import Notification from "./notificationModel.js";
 import { pushNotifications } from "./push.js";
+import { afterCommit } from "../../utils/moneyTx.js";
 
 const same = (a, b) => String(a) === String(b);
 
@@ -45,7 +46,8 @@ export async function notify({
     }
     if (!docs.length) return;
     await Notification.insertMany(docs);
-    pushNotifications(docs); // đẩy ra điện thoại, không bắt thao tác chính phải chờ
+    // Đẩy ra điện thoại, không bắt thao tác chính phải chờ; trong thao tác tiền thì đợi ghi xong mới đẩy
+    afterCommit(() => pushNotifications(docs));
   } catch (err) {
     console.error("Không ghi được thông báo:", err.message);
   }

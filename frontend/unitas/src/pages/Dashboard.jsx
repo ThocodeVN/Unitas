@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import useLiveRefresh from "../utils/useLiveRefresh";
 import { Link, useOutletContext } from "react-router-dom";
 import Avatar from "../components/Avatar";
 import Icon from "../components/Icon";
@@ -98,6 +99,8 @@ export default function Dashboard() {
       active = false;
     };
   }, [attempt]);
+  // Người khác đóng tiền, thêm khoản chi, xong việc trực: tự cập nhật
+  useLiveRefresh(() => setAttempt((n) => n + 1), { paused: payOpen || payBusy });
 
   const today = todayVN();
   const fundBalance = summary?.fundBalance ?? room.fundBalance;

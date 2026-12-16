@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import useLiveRefresh from "../utils/useLiveRefresh";
 import { Link, useOutletContext, useSearchParams } from "react-router-dom";
 import Icon from "../components/Icon";
 import Avatar from "../components/Avatar";
@@ -93,6 +94,8 @@ export default function Payment() {
       active = false;
     };
   }, [period, reload]);
+  // Tự cập nhật khi thành viên khác báo đóng / thủ quỹ xác nhận (dừng khi đang sửa hoặc mở hộp thoại)
+  useLiveRefresh(() => setReload((n) => n + 1), { paused: editing || !!dialog || pocketsOpen || !!scanFile || busy });
 
   useEffect(() => {
     if (!isTreasurer) return undefined;

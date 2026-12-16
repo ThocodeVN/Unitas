@@ -1,0 +1,81 @@
+/* Trang chọn phòng (chưa ở phòng nào): lời chào và hai thẻ Tạo phòng / Tham gia, ít chữ. */
+.rsu {
+  --rsu-gold: var(--db-gold, #f5b800);
+  --rsu-line: var(--db-line, #2a2a2a);
+  max-width: 920px;
+  margin: 0 auto;
+  padding-top: 12px;
+}
+
+.rsu-hero { text-align: center; }
+.rsu-hero .db-sub { margin: 0 auto 32px; }
+
+/* Hai thẻ cao bằng nhau, phần nhập liệu luôn dính đáy nên thẳng hàng */
+.rsu-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: stretch;
+  gap: 18px;
+}
+
+.rsu-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 32px 28px 28px;
+  text-align: center;
+}
+
+.rsu-card .db-icon { width: 60px; height: 60px; margin: 0 0 16px; border-radius: 18px; }
+.rsu-card .db-icon svg { width: 28px; height: 28px; }
+.rsu-card .db-card-title { margin: 0 0 6px; font-size: 20px; }
+.rsu-card-sub { margin: 0 0 26px; color: var(--db-muted, #9a9a9a); font-size: 14px; line-height: 1.5; }
+
+.rsu-card.is-main {
+  border-color: color-mix(in srgb, var(--rsu-gold) 55%, transparent);
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--rsu-gold) 9%, transparent), transparent 55%),
+    var(--db-card, #1a1a1a);
+}
+
+.rsu-field { width: 100%; margin-top: auto; text-align: left; }
+.rsu-field .db-alert { margin: 12px 0 0; }
+
+/* Nút phụ: viền vàng thay vì tô kín, để nút Tạo phòng nổi hơn */
+.rsu .db-btn.rsu-btn-alt {
+  border: 1.5px solid var(--rsu-gold);
+  background: transparent;
+  color: var(--db-ink, #fff);
+}
+
+.rsu .db-btn.rsu-btn-alt:hover:not(:disabled) { background: color-mix(in srgb, var(--rsu-gold) 14%, transparent); }
+
+.rsu-or { position: relative; display: grid; place-items: center; }
+
+.rsu-or::before {
+  content: "";
+  position: absolute;
+  top: 18px;
+  bottom: 18px;
+  left: 50%;
+  border-left: 1px dashed var(--rsu-line);
+}
+
+.rsu-or span {
+  position: relative;
+  padding: 6px 0;
+  background: var(--db-bg, #111);
+  color: var(--db-muted, #9a9a9a);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+@media (max-width: 760px) {
+  .rsu { padding-top: 0; }
+  .rsu-hero { text-align: left; }
+  .rsu-hero .db-sub { margin: 0 0 22px; }
+  .rsu-grid { grid-template-columns: 1fr; gap: 12px; }
+  .rsu-card { padding: 24px 20px 20px; }
+  .rsu-or::before { top: 50%; bottom: auto; left: 0; right: 0; border-left: 0; border-top: 1px dashed var(--rsu-line); }
+  .rsu-or span { padding: 0 12px; }
+}

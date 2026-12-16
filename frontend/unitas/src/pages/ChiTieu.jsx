@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import useLiveRefresh from "../utils/useLiveRefresh";
 import { useOutletContext, useSearchParams } from "react-router-dom";
 import { formatVND } from "../utils/format";
 import {
@@ -375,6 +376,8 @@ export default function ChiTieu() {
       active = false;
     };
   }, [reload, month]);
+  // Thành viên khác thêm / sửa khoản chi: tự hiện ra (dừng khi đang nhập form)
+  useLiveRefresh(() => setReload((n) => n + 1), { paused: !!adding || !!editing || !!categoryModalOpen });
 
   const showToast = (text) => {
     setToast(text);

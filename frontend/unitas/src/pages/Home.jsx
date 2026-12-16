@@ -8,6 +8,7 @@ import DashboardLayout from "../components/DashboardLayout";
 import { getMe, logout } from "../services/authApi";
 import { disablePush } from "../utils/push";
 import { getMyRoom } from "../services/roomApi";
+import useLiveRefresh from "../utils/useLiveRefresh";
 import "../styles/dashboard.css";
 
 const JOIN_KEY = "unitas_join_code";
@@ -87,6 +88,18 @@ export default function Home() {
       alive = false;
     };
   }, [navigate, attempt]);
+
+  // Thành viên mới, người xin vào, được thủ quỹ duyệt: tự cập nhật (lỗi thì giữ nguyên, lần sau thử lại)
+  useLiveRefresh(
+    () =>
+      getMyRoom()
+        .then((data) => {
+          setRoom(data.room);
+          setPending(data.pending);
+        })
+        .catch(() => {}),
+    { paused: loading || !user },
+  );
 
   // Đã có phòng hoặc đang chờ duyệt thì bỏ mã mời đã lưu
   useEffect(() => {

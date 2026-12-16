@@ -5,6 +5,7 @@ import BottomNav from "./BottomNav";
 import Icon from "./Icon";
 import { InstallBanner, OfflineBanner } from "./InstallApp";
 import NotificationBell from "./NotificationBell";
+import ScrollTopButton from "./ScrollTopButton";
 import Sidebar from "./Sidebar";
 import { findTitle } from "../utils/nav";
 import "../styles/dashboardShell.css";
@@ -91,6 +92,7 @@ export default function DashboardLayout({
         </main>
       </div>
 
+      <ScrollTopButton />
       <BottomNav moreOpen={sideOpen} onMore={() => setSideOpen((v) => !v)} />
     </div>
   );

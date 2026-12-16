@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import useLiveRefresh from "../utils/useLiveRefresh";
 import { Link, useOutletContext } from "react-router-dom";
 import { VietQrImage, BankAccountDialog } from "../components/BankQr";
 import { Shell } from "../components/ProfileDialogs";
@@ -56,6 +57,7 @@ export default function CommonFund() {
       active = false;
     };
   }, [reload, period]);
+  useLiveRefresh(() => setReload((n) => n + 1), { paused: !!dialog || !!cancelling });
 
   const close = useCallback(() => setDialog(""), []);
   const refresh = (message) => {

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { createRoom, joinRoom } from "../services/roomApi";
 import { callName } from "../utils/callName";
+import "../styles/roomSetup.css"; // kiểu riêng của trang chọn phòng
 
 const svgProps = {
   viewBox: "0 0 24 24",
@@ -75,86 +76,78 @@ export default function RoomSetup({ user, onResult }) {
   };
 
   return (
-    <>
-      <section>
+    <div className="rsu">
+      <section className="rsu-hero">
         <h1 className="db-title">Xin chào, {firstName}</h1>
-        <p className="db-sub">
-          Bạn chưa ở trong phòng nào. Hãy tạo phòng mới cho cả nhóm, hoặc nhập
-          mã mời mà bạn cùng phòng gửi để tham gia.
-        </p>
+        <p className="db-sub">Tạo phòng mới hoặc vào phòng bằng mã mời.</p>
       </section>
 
-      <div className="db-grid-2">
-        <form className="db-card" onSubmit={submitCreate} noValidate>
+      <div className="rsu-grid">
+        <form className="db-card rsu-card is-main" onSubmit={submitCreate} noValidate>
           <div className="db-icon">
             <HomeIcon />
           </div>
           <h2 className="db-card-title">Tạo phòng mới</h2>
-          <p className="db-card-sub">
-            Bạn sẽ là thủ quỹ và nhận một mã mời để gửi cho các bạn cùng phòng.
-          </p>
-          <label className="db-label" htmlFor="room-name">
-            Tên phòng
-          </label>
-          <input
-            id="room-name"
-            className="db-input"
-            type="text"
-            maxLength={100}
-            placeholder="Ví dụ: Phòng 101 - Nhà trọ Bình An"
-            value={roomName}
-            onChange={(e) => setRoomName(e.target.value)}
-          />
-          {errors.create && (
-            <div className="db-alert" role="alert">
-              {errors.create}
-            </div>
-          )}
-          <button
-            className="db-btn db-btn--block"
-            type="submit"
-            disabled={!!busy}
-          >
-            {busy === "create" ? "Đang tạo…" : "Tạo phòng"}
-          </button>
+          <p className="rsu-card-sub">Bạn sẽ là thủ quỹ và nhận mã mời cho cả nhóm.</p>
+          <div className="rsu-field">
+            <label className="db-label" htmlFor="room-name">
+              Tên phòng
+            </label>
+            <input
+              id="room-name"
+              className="db-input"
+              type="text"
+              maxLength={100}
+              placeholder="Ví dụ: Phòng 101 - Nhà trọ Bình An"
+              value={roomName}
+              onChange={(e) => setRoomName(e.target.value)}
+            />
+            <button className="db-btn db-btn--block" type="submit" disabled={!!busy}>
+              {busy === "create" ? "Đang tạo…" : "Tạo phòng"}
+            </button>
+            {errors.create && (
+              <div className="db-alert" role="alert">
+                {errors.create}
+              </div>
+            )}
+          </div>
         </form>
 
-        <form className="db-card" onSubmit={submitJoin} noValidate>
+        <div className="rsu-or" aria-hidden="true">
+          <span>hoặc</span>
+        </div>
+
+        <form className="db-card rsu-card" onSubmit={submitJoin} noValidate>
           <div className="db-icon">
             <KeyIcon />
           </div>
           <h2 className="db-card-title">Tham gia bằng mã mời</h2>
-          <p className="db-card-sub">
-            Nhập mã gồm 6 ký tự mà thủ quỹ hoặc bạn cùng phòng gửi cho bạn. Thủ
-            quỹ sẽ duyệt yêu cầu của bạn.
-          </p>
-          <label className="db-label" htmlFor="invite-code">
-            Mã mời
-          </label>
-          <input
-            id="invite-code"
-            className="db-input db-input--code"
-            type="text"
-            maxLength={6}
-            placeholder="ABC123"
-            autoComplete="off"
-            value={code}
-            onChange={(e) => setCode(e.target.value.toUpperCase())}
-          />
-          {errors.join && (
-            <div className="db-alert" role="alert">
-              {errors.join}
-            </div>
-          )}
-          <button
-            className="db-btn db-btn--block"
-            type="submit"
-            disabled={!!busy}
-          >
-            {busy === "join" ? "Đang gửi yêu cầu…" : "Gửi yêu cầu tham gia"}
-          </button>
+          <p className="rsu-card-sub">Nhập mã 6 ký tự, thủ quỹ sẽ duyệt.</p>
+          <div className="rsu-field">
+            <label className="db-label" htmlFor="invite-code">
+              Mã mời
+            </label>
+            <input
+              id="invite-code"
+              className="db-input db-input--code"
+              type="text"
+              maxLength={6}
+              placeholder="ABC123"
+              autoComplete="off"
+              value={code}
+              onChange={(e) => setCode(e.target.value.toUpperCase())}
+            />
+            <button className="db-btn db-btn--block rsu-btn-alt" type="submit" disabled={!!busy}>
+              {busy === "join" ? "Đang gửi yêu cầu…" : "Gửi yêu cầu tham gia"}
+            </button>
+            {errors.join && (
+              <div className="db-alert" role="alert">
+                {errors.join}
+              </div>
+            )}
+          </div>
         </form>
       </div>
-    </>
+    </div>
   );
 }

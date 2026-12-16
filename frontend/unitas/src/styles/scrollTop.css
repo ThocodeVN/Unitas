@@ -1,0 +1,49 @@
+/* Nút "lên đầu trang" (ScrollTopButton.jsx) */
+.db-totop {
+  position: fixed;
+  z-index: 24; /* dưới thanh tab (25), lớp phủ và hộp thoại */
+  right: 24px;
+  bottom: 24px;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  border: 1px solid color-mix(in srgb, var(--db-gold, #f5b800) 55%, var(--db-line, #2a2a2a));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--db-card, #1a1a1a) 92%, transparent);
+  color: var(--db-gold, #f5b800);
+  box-shadow: 0 8px 22px rgb(0 0 0 / 22%);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(10px) scale(0.92);
+  transition: opacity 0.2s ease, transform 0.2s ease, bottom 0.22s ease, background 0.15s ease;
+}
+
+.db-totop svg { width: 21px; height: 21px; }
+.db-totop.is-shown { opacity: 1; pointer-events: auto; transform: none; }
+.db-totop:hover { background: color-mix(in srgb, var(--db-gold, #f5b800) 16%, var(--db-card, #1a1a1a)); }
+.db-totop:focus-visible { outline: 2px solid var(--db-gold, #f5b800); outline-offset: 3px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .db-totop { transition: none; }
+}
+
+/* Điện thoại: nằm trên thanh tab dưới, hạ theo khi thanh trượt đi */
+@media (max-width: 900px) {
+  .db-totop {
+    right: 18px;
+    bottom: calc(16px + var(--db-tabbar-h, env(safe-area-inset-bottom)));
+    width: 44px;
+    height: 44px;
+  }
+
+  /* Trang Giao dịch có nút tròn "+" ở cùng góc: đứng trên nút đó */
+  .db-app:has(.ct-fab) .db-totop {
+    right: 25px;
+    bottom: calc(86px + var(--db-tabbar-h, env(safe-area-inset-bottom)));
+  }
+}

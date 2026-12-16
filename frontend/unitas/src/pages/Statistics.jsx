@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import useLiveRefresh from "../utils/useLiveRefresh";
 import { useOutletContext } from "react-router-dom";
 import Icon from "../components/Icon";
 import { CollectionCard, FundTrendCard } from "../components/StatsMoneyCards";
@@ -89,6 +90,7 @@ export default function Statistics() {
       active = false;
     };
   }, [monthCount, reload]);
+  useLiveRefresh(() => setReload((n) => n + 1), { every: 30_000 });
 
   const loading = stats.key !== monthCount && !error;
   // Bỏ các tháng chưa có thu chi ở đầu (phòng mới dùng app), giữ ít nhất tháng này

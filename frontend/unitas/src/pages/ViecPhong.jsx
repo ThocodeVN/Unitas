@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import useLiveRefresh from "../utils/useLiveRefresh";
 import { useOutletContext } from "react-router-dom";
 import Avatar from "../components/Avatar";
 import { listDuties, createDuty, createRotation, setDutyStatus, deleteDuty } from "../services/dutyApi";
@@ -51,7 +52,8 @@ export default function ViecPhong() {
   }, [view, month, weekFrom]);
   const from = days[0];
   const to = days[days.length - 1];
-  const key = `${from}|${to}|${reload}`;
+  // Khóa theo khoảng ngày (không gồm reload): tải lại cùng khoảng thì giữ lịch cũ, không nháy "đang tải"
+  const key = `${from}|${to}`;
   const cal = data.key === key ? data.cal : null;
 
   useEffect(() => {
@@ -66,7 +68,8 @@ export default function ViecPhong() {
     return () => {
       active = false;
     };
-  }, [key, from, to]);
+  }, [key, from, to, reload]);
+  useLiveRefresh(load, { paused: !!dialog });
 
   const duties = useMemo(
     () => (cal?.duties || []).filter((d) => !mine || same(d.assigneeId, me._id)),
