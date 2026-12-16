@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Field from '../components/Field';
+import SpamTip from '../components/SpamTip';
 import { validateRegister } from '../utils/validators';
 import { passwordProblem } from '../utils/passwordPolicy';
 import { register, verifyRegister, resendRegisterCode } from '../services/authApi';
@@ -123,9 +124,11 @@ export default function Register() {
           </p>
         </div>
 
+        <SpamTip />
+
         <Field id="r-code" name="code" label="Mã xác nhận" inputMode="numeric" autoComplete="one-time-code"
           maxLength={6} placeholder="000000" className="ua-code" value={code} error={codeError}
-          hint="Mã có hiệu lực 10 phút. Không thấy thư? Xem cả mục Spam."
+          hint="Mã có hiệu lực 10 phút."
           onChange={(e) => { setCode(e.target.value.replace(/\D/g, '').slice(0, 6)); setCodeError(''); }} />
 
         {serverError && <div className="ua-alert" role="alert">{serverError}</div>}

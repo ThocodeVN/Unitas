@@ -1,0 +1,32 @@
+/* Khung nhắc xem thư mục Spam (trang đăng ký + quên mật khẩu).
+   Màu lấy theo chữ của trang (currentColor) nên hợp cả nền sáng lẫn tối. */
+.spam-tip {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0 0 18px;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, currentColor 16%, transparent);
+  border-radius: 12px;
+  background: color-mix(in srgb, currentColor 5%, transparent);
+  text-align: left;
+}
+
+.spam-tip-icon {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin-top: 1px;
+  color: #f5b800;
+}
+
+.spam-tip p {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.55;
+  opacity: 0.88;
+}
+
+.spam-tip strong {
+  font-weight: 650;
+}

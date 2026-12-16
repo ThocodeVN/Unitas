@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import Field from "../components/Field";
+import SpamTip from "../components/SpamTip";
 import RecoverLayout, {
   MailIcon,
   CheckIcon,
@@ -65,9 +66,7 @@ export default function ForgotPassword() {
           Nếu <strong>{sentTo}</strong> đã đăng ký tài khoản, chúng tôi vừa gửi
           liên kết đặt lại mật khẩu. Liên kết có hiệu lực trong 15 phút.
         </p>
-        <p className="rc-hint">
-          Không thấy email? Hãy kiểm tra cả thư mục Spam.
-        </p>
+        <SpamTip />
 
         {serverError && (
           <div className="rc-alert" role="alert">
