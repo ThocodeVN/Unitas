@@ -16,7 +16,7 @@ async function request(method, path, body, fallback) {
   return data;
 }
 
-// -> { fundBalance, cashBalance, accountBalance, transactions }
+// -> { fundBalance, breakdown, treasurer, transactions }
 export const getFund = () =>
   request("GET", "/finance/fund", null, "Không tải được quỹ chung");
 
@@ -32,21 +32,3 @@ export function getFundHistory(scale, period) {
     "Không tải được lịch sử biến động",
   );
 }
-
-// -> { adjustments }
-export const listAdjustments = () =>
-  request("GET", "/finance/adjustments", null, "Không tải được yêu cầu điều chỉnh");
-
-export const cancelAdjustment = (id) =>
-  request("DELETE", `/finance/adjustments/${id}`, null, "Không hủy được yêu cầu");
-
-export const approveAdjustment = (id) =>
-  request("POST", `/finance/adjustments/${id}/approve`, null, "Không duyệt được yêu cầu");
-
-export const rejectAdjustment = (id) =>
-  request("POST", `/finance/adjustments/${id}/reject`, null, "Không từ chối được yêu cầu");
-
-// Chuyển giữa tiền mặt và tài khoản (chỉ thủ quỹ)
-// { from: "CASH" | "ACCOUNT", amount, note? } -> { cashBalance, accountBalance }
-export const createTransfer = (payload) =>
-  request("POST", "/finance/transfers", payload, "Không chuyển được tiền");

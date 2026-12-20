@@ -505,11 +505,6 @@
   line-height: 1.5;
 }
 
-.fn-banner-actions {
-  display: flex;
-  gap: 8px;
-}
-
 /* ---------- Việc cần làm của thủ quỹ: nút nhỏ cạnh trạng thái tháng ---------- */
 .fn-actions:empty {
   display: none;

@@ -7,8 +7,6 @@ import Expense from "../finance/expenseModel.js";
 import { monthSpent } from "../finance/expenseController.js";
 import { todayDuties, todayVN } from "../duty/dutyController.js";
 import Duty from "../duty/dutyModel.js";
-import { settlePendingAdjustments } from "../finance/adjustmentController.js";
-import Adjustment from "../finance/adjustmentModel.js";
 import Bill from "../finance/billModel.js";
 import { describeSettlement, memberSettlement } from "../finance/settlementController.js";
 import { notify, notifyRoom, notifyTreasurer } from "../notification/notify.js";
@@ -346,7 +344,8 @@ export async function leaveRoom(req, res) {
     if (others.length === 0) {
       await room.deleteOne(); // người cuối cùng rời đi thì xóa phòng
       await Duty.deleteMany({ room: room._id });
-      await Adjustment.deleteMany({ room: room._id });
+      // Đề nghị điều chỉnh số dư (tính năng cũ, đã gỡ) còn sót của phòng này
+      await mongoose.connection.collection("fundadjustments").deleteMany({ room: room._id });
       await Bill.deleteMany({ room: room._id });
     } else {
       room.listMember = others;
@@ -358,8 +357,6 @@ export async function leaveRoom(req, res) {
         status: "TODO",
         date: { $gte: todayVN() },
       });
-      // Người rời đi có thể là người duy nhất chưa duyệt điều chỉnh số dư
-      await settlePendingAdjustments(room._id);
       await notifyRoom(room._id, {
         type: "ROOM",
         message: `${user.fullName} đã rời phòng`,
@@ -559,9 +556,8 @@ export async function removeMember(req, res) {
     { roomJoined: null, roleInRoom: "NONE" },
     { returnDocument: "after" },
   );
-  // Bỏ các việc chưa làm từ hôm nay của người đó; yêu cầu điều chỉnh có thể đủ người duyệt
+  // Bỏ các việc chưa làm từ hôm nay của người đó
   await Duty.deleteMany({ room: room._id, assignee: userId, status: "TODO", date: { $gte: todayVN() } });
-  await settlePendingAdjustments(room._id);
 
   await notify({
     users: [userId],
