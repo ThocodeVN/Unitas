@@ -54,6 +54,8 @@ const toDto = (e, withImage = false) => ({
   hasReceipt: Boolean(e.hasReceipt),
   // Chi bằng tiền túi: đã được quỹ hoàn tiền chưa
   reimbursedAt: e.source === "MEMBER" ? e.reimbursedAt || null : undefined,
+  // Đã được trả gộp trong tiền dư khi thủ quỹ quyết toán lúc mời thành viên ra (refundMember)
+  settledAt: e.source === "MEMBER" ? e.settledAt || null : undefined,
   // Khoản trả trước: PENDING (chờ duyệt) | APPROVED | REJECTED; khoản cũ không có = đã duyệt
   approval: e.source === "MEMBER" ? e.approval || "APPROVED" : undefined,
   rejectNote: e.source === "MEMBER" ? e.rejectNote || "" : undefined,

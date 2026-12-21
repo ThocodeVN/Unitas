@@ -54,6 +54,7 @@ const sourceLabel = (e) => {
   if (e.approval === "PENDING") return "Trả trước · chờ duyệt";
   if (e.approval === "REJECTED") return "Trả trước · bị từ chối";
   if (e.reimbursedAt) return "Trả trước · đã trả lại";
+  if (e.settledAt) return "Trả trước · đã trả khi quyết toán";
   return e.refundPreference === "NOW" ? "Trả trước · chờ trả lại" : "Trả trước · trừ kỳ sau";
 };
 const WEEKDAY = ["Chủ nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy"];
