@@ -1,0 +1,15 @@
+# Cấu hình gitleaks cho CI: dùng bộ luật mặc định, bỏ qua các tệp chỉ chứa giá trị mẫu hoặc giá trị dùng cho test.
+title = "Unitas"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Giá trị mẫu và khóa giả dùng trong test, không phải secret thật"
+paths = [
+  '''(^|/)\.env\.example$''',
+  '''(^|/)package-lock\.json$''',
+  '''^backend/test/''',
+  '''(^|/)node_modules/''',
+  '''(^|/)\.git/''',
+]

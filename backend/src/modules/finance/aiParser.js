@@ -268,7 +268,7 @@ const gap = (r) => (r.total ? Math.abs(r.items.reduce((s, it) => s + it.qty * it
 
 // Câu người dùng nói (đã chuyển thành chữ, có thể sai chính tả, không có dấu câu)
 export async function aiParseSpeech(text, categories, today) {
-  return ask(
+  const out = await ask(
     [
       {
         type: "text",
@@ -284,4 +284,14 @@ export async function aiParseSpeech(text, categories, today) {
     ],
     categories,
   );
+  // AI nhỏ hay tự lùi một ngày khi câu không nói ngày nào (thử 21/12/2026: 6/9 câu).
+  // Câu không nhắc tới ngày thì là hôm nay; có nhắc ("hôm qua", "thứ bảy", "ngày 5") mới dùng ngày AI tính.
+  return { ...out, date: speechDate(text, today, out.date) };
+}
+
+const MENTIONS_DAY = /(?<!\p{L})(?:qua|kia|kìa|trước|rồi|ngày|mùng|mồng|thứ|chủ nhật|tháng)(?!\p{L})/iu;
+export function speechDate(text, today, aiDate) {
+  if (!MENTIONS_DAY.test(String(text))) return today;
+  // Ngày chi không thể ở tương lai
+  return aiDate && aiDate <= today ? aiDate : today;
 }

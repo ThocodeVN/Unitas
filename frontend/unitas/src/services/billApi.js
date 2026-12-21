@@ -62,11 +62,6 @@ export const saveItems = (period, payload) =>
 export const listReimbursements = () =>
   request("GET", "/finance/reimbursements", null, "Không tải được danh sách hoàn tiền");
 
-// Quyết toán của một thành viên với quỹ
-// -> { settlement: { balance, debt, credit, pending: { count, amount }, owedToMember: { count, amount }, clear } }
-export const getSettlement = (userId) =>
-  request("GET", `/finance/members/${userId}/settlement`, null, "Không tải được quyết toán");
-
 // Thủ quỹ trả lại tiền đóng dư cho thành viên (mặc định trả hết phần dư)
 export const refundMember = (userId, source, amount) =>
   request("POST", `/finance/members/${userId}/refund`, { source, amount }, "Không trả lại được tiền dư");

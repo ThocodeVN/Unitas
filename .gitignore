@@ -9,3 +9,10 @@ node_modules
 # File sao lưu database (đã mã hóa nhưng vẫn không đưa lên git)
 backups/
 *.backup
+
+# Cấu hình Claude Code trên máy
+.claude/
+
+# Tài liệu báo cáo KLTN và ảnh minh họa: giữ trên máy, không đưa lên repo công khai
+bao-cao/
+tong-quan-truoc-sau.png

@@ -43,7 +43,7 @@ for (const [name, docs] of Object.entries(data.collections)) {
   if (docs.length) await col.insertMany(docs, { ordered: false });
   for (const ix of data.indexes?.[name] || []) {
     if (ix.name === "_id_") continue;
-    const { key, v, ns, ...opts } = ix;
+    const { key, v: _v, ns: _ns, ...opts } = ix; // bỏ v, ns: MongoDB tự đặt
     await col.createIndex(key, opts).catch((e) => console.warn(`  index ${ix.name}: ${e.message}`));
   }
   console.log(`${name}: ${docs.length} bản ghi`);

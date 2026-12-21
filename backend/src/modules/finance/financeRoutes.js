@@ -15,11 +15,10 @@ import {
 } from "./expenseController.js";
 import { getStats } from "./statsController.js";
 import { getFundHistory } from "./historyController.js";
-import { createTransfer } from "./transferController.js";
 import { listCategories, saveCategory } from "./categoryController.js";
 import { listIncomes } from "./incomeController.js";
 import { approvePocket, listReimbursements, reimburseExpense, rejectPocket } from "./reimburseController.js";
-import { getSettlement, refundMember } from "./settlementController.js";
+import { refundMember } from "./settlementController.js";
 import {
   getBill,
   saveSchedule,
@@ -40,14 +39,6 @@ import {
   getLandlordProof,
   saveFundCredit,
 } from "./billController.js";
-import {
-  listAdjustments,
-  createAdjustment,
-  approveAdjustment,
-  rejectAdjustment,
-  cancelAdjustment,
-} from "./adjustmentController.js";
-
 import { connectSepay, disconnectSepay, getSepay, resolveTx, syncNow } from "./sepay.js";
 
 const router = Router();
@@ -56,7 +47,6 @@ const router = Router();
 
 router.get("/fund", getFund);
 router.get("/fund/history", getFundHistory);
-router.post("/transfers", moneyTx(createTransfer));
 
 
 router.get("/expenses", listExpenses);
@@ -97,7 +87,6 @@ router.get("/reimbursements", listReimbursements);
 router.post("/expenses/:id/reimburse", moneyTx(reimburseExpense));
 router.post("/expenses/:id/approve", moneyTx(approvePocket));
 router.post("/expenses/:id/reject", moneyTx(rejectPocket));
-router.get("/members/:userId/settlement", getSettlement);
 router.post("/members/:userId/refund", moneyTx(refundMember));
 
 // Tự xác nhận tiền vào qua SePay (thủ quỹ)
@@ -108,11 +97,5 @@ router.post("/sepay/sync", syncNow);
 router.post("/sepay/tx/:id", resolveTx);
 
 router.get("/stats", getStats);
-
-router.get("/adjustments", listAdjustments);
-router.post("/adjustments", moneyTx(createAdjustment));
-router.post("/adjustments/:id/approve", moneyTx(approveAdjustment));
-router.post("/adjustments/:id/reject", moneyTx(rejectAdjustment));
-router.delete("/adjustments/:id", moneyTx(cancelAdjustment));
 
 export default router;

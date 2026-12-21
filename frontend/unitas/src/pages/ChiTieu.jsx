@@ -54,6 +54,7 @@ const sourceLabel = (e) => {
   if (e.approval === "PENDING") return "Trả trước · chờ duyệt";
   if (e.approval === "REJECTED") return "Trả trước · bị từ chối";
   if (e.reimbursedAt) return "Trả trước · đã trả lại";
+  if (e.settledAt) return "Trả trước · đã trả khi quyết toán";
   return e.refundPreference === "NOW" ? "Trả trước · chờ trả lại" : "Trả trước · trừ kỳ sau";
 };
 const WEEKDAY = ["Chủ nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy"];
@@ -1607,7 +1608,9 @@ function VoiceStep({ onResult, categories = CATEGORIES }) {
       ? {
           title: ai.title || (ai.store ? `Mua ở ${ai.store}` : ""),
           place: ai.store,
-          date: ai.date,
+          // Ngày lấy từ bộ quy tắc trên máy (hiểu "hôm qua", "thứ bảy tuần trước"… theo ngày của điện thoại);
+          // AI nhỏ hay tự lùi một ngày khi câu không nói ngày nào
+          date: parseSpeech(sentence).date,
           source: ai.source,
           items: ai.items.map((it) => newItem({ ...it, manualCategory: true })),
         }

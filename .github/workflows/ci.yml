@@ -1,5 +1,6 @@
 # CI/CD của Unitas
-# - Mỗi lần push / mở pull request: kiểm tra frontend (lint + build) và backend (cú pháp, nạp app, test tính tiền).
+# - Mỗi lần push / mở pull request: kiểm tra frontend (lint + build), backend (lint, cú pháp, nạp app, test + độ phủ)
+#   và quét bảo mật (gitleaks tìm secret, npm audit tìm lỗ hổng thư viện).
 # - Push lên main (hoặc bấm Run workflow trên main) mà kiểm tra qua hết: tự deploy web lên Vercel (cần secret VERCEL_TOKEN, xem DEPLOY.md).
 #   Push lên main mà có sửa backend: gọi Deploy Hook của Render (secret RENDER_DEPLOY_HOOK).
 name: CI
@@ -45,13 +46,51 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: backend/package-lock.json
+      # MongoDB tạm cho test API (mongodb-memory-server tự tải lần đầu, lần sau lấy từ cache)
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/mongodb-binaries
+          key: mongodb-binaries-${{ runner.os }}-${{ hashFiles('backend/package-lock.json') }}
       - run: npm ci
+      - run: npm run lint
       - run: npm run check
-      - run: npm test
+      # Unit test + test API (MongoDB replica set 1 nút, thao tác tiền chạy trong transaction), in độ phủ
+      - run: npm run test:coverage
+
+  security:
+    name: Quét bảo mật (gitleaks + npm audit)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # Quét secret trong mã hiện tại và trong các commit mới của lần push / pull request này
+      - name: Cài gitleaks
+        run: curl -sSfL https://github.com/gitleaks/gitleaks/releases/download/v8.28.0/gitleaks_8.28.0_linux_x64.tar.gz | tar -xz gitleaks
+      - name: Quét secret trong mã hiện tại
+        run: ./gitleaks dir . --config .gitleaks.toml --redact --no-banner
+      - name: Quét secret trong các commit mới
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            range="${{ github.event.pull_request.base.sha }}..${{ github.sha }}"
+          elif [ -n "${{ github.event.before }}" ] && git cat-file -e "${{ github.event.before }}" 2>/dev/null; then
+            range="${{ github.event.before }}..${{ github.sha }}"
+          else
+            range="${{ github.sha }}~1..${{ github.sha }}"
+          fi
+          echo "Quét các commit: $range"
+          ./gitleaks git . --config .gitleaks.toml --redact --no-banner --log-opts="$range"
+      # Lỗ hổng thư viện ở mức High trở lên trong các gói chạy trên bản thật thì dừng pipeline
+      - name: npm audit (máy chủ)
+        run: npm audit --omit=dev --audit-level=high
+        working-directory: backend
+      - name: npm audit (giao diện)
+        run: npm audit --omit=dev --audit-level=high
+        working-directory: frontend/unitas
 
   deploy-web:
     name: Deploy web (Vercel)
-    needs: [frontend, backend]
+    needs: [frontend, backend, security]
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     env:
@@ -75,7 +114,7 @@ jobs:
 
   deploy-api:
     name: Deploy máy chủ (Render)
-    needs: [frontend, backend]
+    needs: [frontend, backend, security]
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     env:

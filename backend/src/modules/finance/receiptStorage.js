@@ -11,8 +11,6 @@ function config() {
   return m ? { apiKey: m[1], apiSecret: m[2], cloud: m[3] } : null;
 }
 
-export const storageEnabled = () => Boolean(config());
-
 // URL ảnh đã lưu trên Cloudinary của chính app (được phép gửi lại khi sửa khoản chi)
 export function isStoredUrl(value) {
   const c = config();

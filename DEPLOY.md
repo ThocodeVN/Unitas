@@ -72,7 +72,7 @@ Workflow `.github/workflows/ci.yml` chạy trên GitHub Actions:
 
 | Khi nào | Làm gì |
 |---|---|
-| Mỗi lần push / mở pull request | **Frontend**: `npm run lint`, `npm run build`. **Backend**: `npm run check` (cú pháp + nạp app), `npm test` (test tính tiền) |
+| Mỗi lần push / mở pull request | **Frontend**: `npm run lint`, `npm run build`. **Backend**: `npm run check` (cú pháp + nạp app), `npm run test:coverage` (test tính tiền + test API với MongoDB tạm, in độ phủ) |
 | Push lên `main` và kiểm tra qua hết | Tự deploy web lên Vercel (cần secret `VERCEL_TOKEN`) |
 | Push lên `main` có sửa `backend/` và kiểm tra qua hết | Gọi Deploy Hook để Render deploy máy chủ (cần secret `RENDER_DEPLOY_HOOK`) |
 

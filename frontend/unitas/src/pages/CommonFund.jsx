@@ -5,14 +5,7 @@ import { VietQrImage, BankAccountDialog } from "../components/BankQr";
 import { Shell } from "../components/ProfileDialogs";
 import { autoPayNote, bankByBin } from "../utils/vietqr";
 import { formatVND } from "../utils/format";
-import {
-  approveAdjustment,
-  cancelAdjustment,
-  getFund,
-  getFundHistory,
-  listAdjustments,
-  rejectAdjustment,
-} from "../services/fundApi";
+import { getFund, getFundHistory } from "../services/fundApi";
 import { deleteTopup, getBill, saveLivingAlert } from "../services/billApi";
 import { MoneyInput, Pill, Toast, dateTime, money, monthTitle, shortDate, thisPeriod, useNotice } from "../components/finance/kit";
 import { SepayDialog } from "../components/finance/SepayDialogs";
@@ -33,22 +26,19 @@ export default function CommonFund() {
   const { isTreasurer, me } = useOutletContext();
   const [fund, setFund] = useState(null);
   const [bill, setBill] = useState(null);
-  const [requests, setRequests] = useState([]);
   const [error, setError] = useState("");
   const [reload, setReload] = useState(0);
   const [notice, setNotice] = useNotice();
   const [dialog, setDialog] = useState(""); // topup | alert | bank
   const [cancelling, setCancelling] = useState(null); // đợt góp đang hủy
-  const [busyId, setBusyId] = useState("");
   const period = thisPeriod();
 
   useEffect(() => {
     let active = true;
-    Promise.all([getFund(), listAdjustments(), getBill(period)])
-      .then(([f, a, b]) => {
+    Promise.all([getFund(), getBill(period)])
+      .then(([f, b]) => {
         if (!active) return;
         setFund(f);
-        setRequests(a.adjustments.filter((x) => x.status === "PENDING"));
         setBill(b.bill);
         setError("");
       })
@@ -91,46 +81,10 @@ export default function CommonFund() {
   const paidCount = (fee) => (bill?.members || []).filter((m) => (m.perFee?.[fee.id] || 0) > 0 && m.feeStatus?.[fee.id] === "paid").length;
   const livingState = living < 0 ? "bad" : bd.low ? "warn" : "ok";
 
-  const act = async (id, fn) => {
-    setBusyId(id);
-    try {
-      const { adjustment } = await fn(id);
-      if (adjustment.status === "PENDING") setRequests((list) => list.map((x) => (x._id === id ? adjustment : x)));
-      else {
-        setRequests((list) => list.filter((x) => x._id !== id));
-        if (adjustment.status === "APPROVED") setReload((n) => n + 1);
-      }
-    } catch (err) {
-      setNotice(err.message);
-    } finally {
-      setBusyId("");
-    }
-  };
-
   return (
     <div className="fn-page">
       <Toast text={notice} />
       {error && <p className="fn-error" role="alert">{error}</p>}
-
-      {/* Đề nghị điều chỉnh số dư cũ còn chờ duyệt (nay không tạo mới nữa) */}
-      {requests.map((r) => (
-        <section className="fn-banner" key={r._id}>
-          <span>
-            <b>{isTreasurer ? "Đề nghị điều chỉnh số dư đang chờ duyệt" : `${r.requestedBy?.fullName || "Thủ quỹ"} đề nghị điều chỉnh số dư`}</b>
-            {` · ${formatVND(r.oldBalance)} → ${formatVND(r.newBalance)} · ${r.reason} · đã duyệt ${r.approvedCount}/${r.memberCount}`}
-          </span>
-          {isTreasurer ? (
-            <button className="fn-btn fn-btn--ghost fn-btn--sm" type="button" disabled={busyId === r._id} onClick={() => act(r._id, cancelAdjustment)}>Hủy</button>
-          ) : r.myApproved ? (
-            <Pill tone="ok">Bạn đã duyệt</Pill>
-          ) : (
-            <span className="fn-banner-actions">
-              <button className="fn-btn fn-btn--ghost fn-btn--sm" type="button" disabled={busyId === r._id} onClick={() => act(r._id, rejectAdjustment)}>Từ chối</button>
-              <button className="fn-btn fn-btn--primary fn-btn--sm" type="button" disabled={busyId === r._id} onClick={() => act(r._id, approveAdjustment)}>Duyệt</button>
-            </span>
-          )}
-        </section>
-      ))}
 
       <div className="fn-grid fn-grid--even fn-grid--fill">
         <div className="fn-col">

@@ -1,6 +1,5 @@
 import Room from "../room/roomModel.js";
 import Transaction from "./transactionModel.js";
-import { accountOf } from "./fundBalance.js";
 import { livingView } from "./billController.js";
 import { publicBank } from "../../utils/banks.js";
 
@@ -25,9 +24,6 @@ export async function getFund(req, res) {
 
   return res.json({
     fundBalance: room.fundBalance,
-    // Một quỹ: giữ 2 trường cũ cho tương thích (tiền mặt luôn 0)
-    cashBalance: 0,
-    accountBalance: accountOf(room),
     breakdown: await livingView(roomId),
     treasurer: (() => {
       const t = (room.listMember || []).find((m) => m?.roleInRoom === "TREASURER");

@@ -8,7 +8,6 @@ import { carryBefore } from "./billController.js";
 import { pocketCreditQuery } from "./pocket.js";
 import { changeFund, parseSource } from "./fundBalance.js";
 import { notify, notifyRoom, vnd } from "../notification/notify.js";
-import { publicBank } from "../../utils/banks.js";
 
 // Quyết toán một thành viên với quỹ (giống "settle up" của Splitwise: số dư phải về 0
 // trước khi rời nhóm).
@@ -47,20 +46,6 @@ export function describeSettlement(s, name = "Người này") {
   if (s.owedToMember.count) parts.push(`${s.owedToMember.count} khoản trả trước đang chờ thủ quỹ duyệt (${vnd(s.owedToMember.amount)})`);
   if (s.pending.count) parts.push(`${s.pending.count} lần báo đóng (${vnd(s.pending.amount)}) đang chờ thủ quỹ xác nhận`);
   return parts.join("; ");
-}
-
-function canSee(req, userId) {
-  return req.user.roleInRoom === "TREASURER" || String(req.user._id) === String(userId);
-}
-
-// GET /api/finance/members/:userId/settlement -> { settlement }
-export async function getSettlement(req, res) {
-  const { userId } = req.params;
-  if (!req.user.roomJoined) return res.status(404).json({ message: "Bạn chưa ở trong phòng nào" });
-  if (!mongoose.isValidObjectId(userId)) return res.status(400).json({ message: "Mã không hợp lệ" });
-  if (!canSee(req, userId)) return res.status(403).json({ message: "Bạn chỉ xem được quyết toán của chính mình" });
-  const member = await User.findById(userId).select("bank");
-  return res.json({ settlement: await memberSettlement(req.user.roomJoined, userId), bank: publicBank(member?.bank) });
 }
 
 // POST /api/finance/members/:userId/refund { amount, source } -> { settlement, fundBalance }
