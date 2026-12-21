@@ -58,7 +58,7 @@ function isValidDate(s) {
 //  Chia tiền: tổng mỗi người luôn cộng lại đúng bằng tổng (không lệch 1 đồng)
 // ======================================================================
 // Chia total theo tỷ lệ weights, phần lẻ cộng dần cho từng người
-function buildShares(total, weights) {
+export function buildShares(total, weights) {
   if (!weights.length) return [];
   const weightTotal = weights.reduce((s, v) => s + v, 0);
   const safe = weightTotal > 0 ? weights : weights.map(() => 1);
@@ -105,7 +105,7 @@ function allocateFees(fees, memberTotals) {
 
 // Phần phải đóng của từng người trong một kỳ.
 // memberIds: danh sách id (chuỗi) -> { [userId]: { due, perFee: { [itemId]: số tiền } } }
-function computeDues(bill, memberIds) {
+export function computeDues(bill, memberIds) {
   const items = bill.items || [];
   const shared = items.filter((i) => !i.perPerson);
   const sharedTotal = sum(shared, (i) => i.amount);

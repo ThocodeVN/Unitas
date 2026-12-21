@@ -1608,7 +1608,9 @@ function VoiceStep({ onResult, categories = CATEGORIES }) {
       ? {
           title: ai.title || (ai.store ? `Mua ở ${ai.store}` : ""),
           place: ai.store,
-          date: ai.date,
+          // Ngày lấy từ bộ quy tắc trên máy (hiểu "hôm qua", "thứ bảy tuần trước"… theo ngày của điện thoại);
+          // AI nhỏ hay tự lùi một ngày khi câu không nói ngày nào
+          date: parseSpeech(sentence).date,
           source: ai.source,
           items: ai.items.map((it) => newItem({ ...it, manualCategory: true })),
         }

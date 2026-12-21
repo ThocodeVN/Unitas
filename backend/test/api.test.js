@@ -103,6 +103,21 @@ test("dữ liệu mẫu: kỳ chốt chia đều, mỗi người 1.425.000 đ, q
   assert.equal(await fund(), 2_850_000);
 });
 
+
+test("TC-CARRY-01: số dư chuyển sang kỳ sau = đã đóng được xác nhận − phần phải đóng", async () => {
+  const { carryBefore } = await import("../src/modules/finance/billController.js");
+  const [y, m] = P.split("-").map(Number);
+  const next = new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 7);
+  const of = (bal, who) => bal[String(users[who]._id)] || 0;
+  const now = await carryBefore(room._id, P);
+  assert.deepEqual(["khoa", "ha", "bao", "anh"].map((w) => of(now, w)), [0, 0, 0, 0], "chưa có kỳ nào trước kỳ này");
+  const after = await carryBefore(room._id, next);
+  assert.equal(of(after, "khoa"), 0, "thủ quỹ tự đóng đủ");
+  assert.equal(of(after, "ha"), 0, "đã đóng đủ, thủ quỹ đã xác nhận");
+  assert.equal(of(after, "bao"), -1_425_000, "báo đóng nhưng chưa xác nhận thì vẫn là nợ");
+  assert.equal(of(after, "anh"), -1_425_000, "chưa đóng");
+});
+
 // ---------- Xác thực và phân quyền ----------
 test("TC-SEC-01: gọi API khi chưa đăng nhập -> 401", async () => {
   assert.equal((await call("GET", "/rooms/me")).status, 401);
@@ -388,6 +403,20 @@ test("TC-POCKET-01..03: thành viên ghi khoản tự trả, thủ quỹ duyệt
   await ok("GET", "/finance/reimbursements", { as: "khoa" });
 });
 
+
+test("TC-POCKET-04: duyệt kèm trả lại ngay thì quỹ trừ đúng một lần", async () => {
+  const f0 = await fund();
+  const e = await ok("POST", "/finance/expenses", { as: "anh", body: { title: "Bình nước", amount: 60_000, source: "MEMBER", refundPreference: "NOW" } });
+  await ok("POST", `/finance/expenses/${e.expense._id}/approve`, { as: "khoa", body: { mode: "refund", source: "ACCOUNT" } });
+  assert.equal(await fund(), f0 - 60_000);
+  const saved = await db().collection("expenses").findOne({ _id: new mongoose.Types.ObjectId(e.expense._id) });
+  assert.ok(saved.reimbursedAt, "ghi lúc quỹ trả lại");
+  assert.equal((await call("POST", `/finance/expenses/${e.expense._id}/reimburse`, { as: "khoa", body: { source: "ACCOUNT" } })).status, 409);
+  assert.equal(await fund(), f0 - 60_000, "không trả hai lần");
+  const r = await ok("GET", "/finance/reimbursements", { as: "anh" });
+  assert.ok(r.recent.some((x) => String(x._id) === e.expense._id), "hiện trong mục đã trả lại");
+});
+
 // ---------- Trang tổng quan, thống kê, nhắc hạn ----------
 test("TC-STAT-01: API của trang Tổng quan, Thống kê, lịch sử quỹ và thu tiền trả về 200", async () => {
   const me = await ok("GET", "/rooms/me", { as: "khoa" });
@@ -430,6 +459,37 @@ test("TC-SETTLE-01: trả hết tiền dư khi quyết toán thì khoản trả 
   assert.ok(![...open.toRefund, ...open.offsetting].some((e) => String(e._id) === String(pocket._id)), "không còn trong danh sách chờ trả");
   assert.equal((await call("POST", `/finance/expenses/${pocket._id}/reimburse`, { as: "khoa", body: { source: "ACCOUNT" } })).status, 409);
   assert.equal(await fund(), f0 - before.credit, "không bị trừ quỹ lần hai");
+});
+
+
+// ---------- Việc phòng (lịch trực vệ sinh) ----------
+test("TC-DUTY-01: chỉ thủ quỹ xếp lịch xoay vòng; mỗi ngày một người theo thứ tự", async () => {
+  const today = vnNow().toISOString().slice(0, 10);
+  const body = { title: "Đổ rác", startDate: today, days: 4, memberIds: [String(users.ha._id), String(users.bao._id)] };
+  assert.equal((await call("POST", "/duties/rotation", { as: "ha", body })).status, 403);
+  assert.equal((await call("POST", "/duties/rotation", { as: "khoa", body: { ...body, days: 0 } })).status, 400);
+  assert.equal((await call("POST", "/duties/rotation", { as: "khoa", body: { ...body, memberIds: [String(new mongoose.Types.ObjectId())] } })).status, 400);
+  const r = await ok("POST", "/duties/rotation", { as: "khoa", body });
+  assert.equal(r.duties.length, 4);
+  const saved = await db().collection("duties").find({ room: room._id, title: "Đổ rác" }).sort({ date: 1 }).toArray();
+  assert.deepEqual(saved.map((d) => String(d.assignee)), [users.ha._id, users.bao._id, users.ha._id, users.bao._id].map(String));
+  const day = (i) => new Date(Date.parse(`${today}T00:00:00Z`) + i * 864e5).toISOString().slice(0, 10);
+  assert.deepEqual(r.duties.map((d) => d.date), [0, 1, 2, 3].map(day));
+});
+
+test("TC-DUTY-02: chỉ người được giao (hoặc thủ quỹ) đánh dấu xong, chưa tới ngày thì không được", async () => {
+  const list = await db().collection("duties").find({ room: room._id, title: "Đổ rác" }).sort({ date: 1 }).toArray();
+  const [first, second, third] = list;
+  assert.equal((await call("PATCH", `/duties/${first._id}/status`, { as: "bao", body: { status: "DONE" } })).status, 403);
+  assert.equal((await call("PATCH", `/duties/${first._id}/status`, { as: "ha", body: { status: "XONG" } })).status, 400);
+  await ok("PATCH", `/duties/${first._id}/status`, { as: "ha", body: { status: "DONE" } });
+  const done = await db().collection("duties").findOne({ _id: first._id });
+  assert.equal(done.status, "DONE");
+  assert.ok(done.doneAt);
+  assert.equal((await call("PATCH", `/duties/${third._id}/status`, { as: "ha", body: { status: "DONE" } })).status, 400, "lượt ngày kia chưa tới");
+  await ok("PATCH", `/duties/${first._id}/status`, { as: "ha", body: { status: "TODO" } });
+  assert.equal((await db().collection("duties").findOne({ _id: first._id })).doneAt, null, "bỏ đánh dấu thì xóa mốc xong");
+  assert.equal(second.assignee.toString(), String(users.bao._id));
 });
 
 // ---------- Đăng ký, đăng nhập ----------
