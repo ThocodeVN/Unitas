@@ -61,7 +61,7 @@ app.use((req, res) => {
   res.status(404).json({ message: "Không tìm thấy đường dẫn" });
 });
 
-app.use((err, req, res, next) => {
+app.use((err, req, res, _next) => {
   // Lỗi do dữ liệu gửi lên (không phải lỗi máy chủ): báo rõ để người dùng biết cách sửa
   if (err.type === "entity.too.large") {
     return res.status(413).json({ message: "Ảnh hoặc dữ liệu gửi lên quá lớn. Hãy chụp lại hoặc chọn ảnh nhỏ hơn." });
